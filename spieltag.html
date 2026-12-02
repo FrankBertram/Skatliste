@@ -867,6 +867,30 @@ function loadPlayers(text) {
             updateSelectedPlayers();
         }
 
+        // Welche Serie wird ausgelost? In der Regel nur Serie 1 (Serie 2 per Setzliste nach Serie 1).
+        // Nur bei Preisskat-Turnieren und beim Weihnachtsskat werden beide Serien gelost:
+        // Ist Serie 1 dort schon ausgelost, wird nachgefragt, ob jetzt Serie 2 dran ist.
+        // Rückgabe 1, 2 oder 0 (abgebrochen). Nicht mehr nach currentRound – das stand oft
+        // noch vom letzten Abend auf Serie 2.
+        function zweiAuslosungen(datum) {
+            const sonder = EXTRA_SPIELTAGE.find(e => e.iso === datum);
+            const name = (sonder && sonder.name) || SPIELTAG_NAMEN[datum] || '';
+            return /weihnacht|preisskat/i.test(name)
+                || (typeof window.istSonderpreisskat === 'function' && window.istSonderpreisskat(datum));
+        }
+        function auslosungSerie(datum) {
+            if (!zweiAuslosungen(datum)) return 1;
+            const gemerkt = ladeGemerkteAuslosungen();
+            const s1 = gemerkt[datum + '_S1'];
+            if (!s1) return 1;
+            const [y, m, d] = datum.split('-');
+            return confirm(`Für den ${d}.${m}.${y} ist Serie 1 bereits ${s1.art === 'setzliste' ? 'als Setzliste gespeichert' : 'ausgelost'}.
+
+OK = Serie 2 auslosen
+Abbrechen = Serie 1 neu auslosen`) ? 2 : 1;
+        }
+        window.auslosungSerie = auslosungSerie;
+
         // Markierte Spieler an die Turnierseite übergeben und dorthin wechseln.
         function auslosungStarten() {
             const sel = document.getElementById('spieltagSelect');
@@ -889,7 +913,8 @@ function loadPlayers(text) {
             } catch (e) {
                 console.warn('Teilnehmer konnten nicht übergeben werden:', e);
             }
-            const serie = currentRound === 2 ? 2 : 1;
+            const serie = auslosungSerie(datum);
+            if (!serie) return;
             // Weihnachtsturnier (Sondertag mit "Weihnacht" im Namen): weihnachtliche Auslosung
             const sonder = EXTRA_SPIELTAGE.find(e => e.iso === datum);
             const weihnachten = /weihnacht/i.test((sonder && sonder.name) || SPIELTAG_NAMEN[datum] || '');
@@ -1527,6 +1552,9 @@ function updateRanking() {
     // In Serie 1 bleibt die Sortierung nach Punkten (Grundlage der Setzliste für Serie 2).
     const alphabetisch = !nachAuslosung && maskiert && currentRound === 2;
     if (alphabetisch) playersToShow.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+    // Maskiert: Tischnummer als "x" – sie verrät sonst den Punktestand (Tische nach Rang, Setzliste).
+    // Nur bei einer zufälligen Auslosung bleibt sie sichtbar, damit jeder seinen Tisch findet.
+    const tischVerdeckt = maskiert && !(nachAuslosung && auslosung.art !== 'setzliste');
 
     // Tabelle rendern
     let currentRank = 1;
@@ -1560,7 +1588,7 @@ function updateRanking() {
                     ${p.res1 !== '' ? `<button class="edit-btn" onclick="prepareEdit('${safeName}', 1)">Kor.</button>` : ''}
                 </div>
             </td>
-            <td>${p.table}</td>
+            <td>${tischVerdeckt ? 'x' : p.table}</td>
             <td class="nur-2-serien">
                 <div class="edit-cell">
                     ${res2Html}
@@ -1928,7 +1956,7 @@ function updateRanking() {
         };
     </script>
     <div class="footer">
-    © 2026 by Frank Bertram (V1.33)
+    © 2026 by Frank Bertram (V1.34)
     </div>
 
     <div id="gesamtlisteModal" style="display:none;position:fixed;inset:0;background:white;z-index:2000;overflow:auto;padding:20px;box-sizing:border-box;">
@@ -3761,7 +3789,8 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             if (!datum) { alert('Bitte zuerst oben den Spieltag auswählen – die Setzliste wird für diesen Spieltag gespeichert.'); if (sel) sel.focus(); return; }
             const anwesend = allPlayers.filter(p => { const cb = document.getElementById('cb_' + p); return cb && cb.checked; });
             if (anwesend.length < 3) { alert('Bitte zuerst die anwesenden Spieler markieren (mindestens 3).'); return; }
-            const serie = currentRound === 2 ? 2 : 1;
+            const serie = window.auslosungSerie(datum);
+            if (!serie) return;
             let box = document.getElementById('setzJahrModal');
             if (!box) {
                 box = document.createElement('div');
@@ -4194,6 +4223,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             if (!iso || !saisonTermine(Number(iso.slice(0, 4))).some(d => d.iso === iso)) return false;
             return SONDERPREISSKAT_TERMINE.includes(iso) || /preisskat/i.test(SPIELTAG_NAMEN[iso] || '');
         }
+        window.istSonderpreisskat = istSonderpreisskat;
 
         function sonderpreisskatAnteile(teilnehmer) {
             if (SONDERPREISSKAT_AUSZAHLUNG[teilnehmer]) return SONDERPREISSKAT_AUSZAHLUNG[teilnehmer].slice();
