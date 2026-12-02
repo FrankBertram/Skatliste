@@ -562,6 +562,41 @@
     z-index: 90;
   }
 
+  /* --- Weihnachtsturnier (?anlass=weihnachten oder Datum 15.12.): Nachthimmel mit Schnee --- */
+  body.weihnachten {
+    background: radial-gradient(ellipse 120% 80% at 50% 0%, #1e5b3e 0%, #0d3324 55%, #071d15 100%) fixed;
+  }
+  body.weihnachten::before {
+    background:
+      radial-gradient(ellipse 60% 40% at 15% 100%, rgba(185, 28, 28, 0.35), transparent),
+      radial-gradient(ellipse 60% 40% at 85% 100%, rgba(185, 28, 28, 0.35), transparent);
+  }
+  body.weihnachten .container {
+    border: 3px solid #b91c1c;
+    box-shadow: 0 0 0 4px #f2c230, 0 10px 40px rgba(0, 0, 0, 0.45);
+  }
+  body.weihnachten .top-title { color: #b91c1c; }
+  body.weihnachten .phase-label { background: rgba(185, 28, 28, 0.08); border-color: rgba(185, 28, 28, 0.3); color: #b91c1c; }
+  body.weihnachten .trommel-box { background: linear-gradient(180deg, #fffaf2 0%, #fdeaea 100%); border: 2px solid #b91c1c; }
+  body.weihnachten .table-card { background: rgba(22, 101, 52, 0.04); }
+  body.weihnachten .table-head { color: #166534; }
+  .girlande { display: none; }
+  body.weihnachten .girlande {
+    display: block; height: 18px; margin: -0.3rem -0.4rem 0.35rem; font-size: 14px; line-height: 18px;
+    letter-spacing: 6px; white-space: nowrap; overflow: hidden; text-align: center;
+  }
+  .schnee { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .schnee span {
+    position: absolute; top: -20px; color: #fff; opacity: 0.85;
+    animation: schneeFall linear infinite;
+    text-shadow: 0 0 4px rgba(255, 255, 255, 0.6);
+  }
+  @keyframes schneeFall {
+    0%   { transform: translate(0, -20px) rotate(0deg); }
+    50%  { transform: translate(25px, 50vh) rotate(180deg); }
+    100% { transform: translate(-10px, 105vh) rotate(360deg); }
+  }
+
   /* --- Speicher-Status --- */
   .save-status {
     font-size: 0.72rem;
@@ -592,6 +627,7 @@
 <body>
 
 <div class="container">
+  <div class="girlande" aria-hidden="true">🎄🔴⭐🟢🎁🔴⭐🟢🎄🔴⭐🟢🎁🔴⭐🟢🎄🔴⭐🟢🎁🔴⭐🟢🎄🔴⭐🟢🎁🔴⭐🟢🎄🔴⭐🟢🎁🔴⭐🟢🎄</div>
   <div class="top-bar">
     <div class="clock" id="clock"></div>
     <div class="top-title"><img id="vereinLogo" src="Skat.png" alt="" style="height:1.3em;vertical-align:middle;border-radius:3px;"> Turnier-Auslosung</div>
@@ -737,6 +773,29 @@
     const d = new URLSearchParams(location.search).get('datum') || '';
     return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null;
   })();
+  // Weihnachtsturnier: von der Spieltag-Seite mit ?anlass=weihnachten (Sondertag „Weihnacht…“),
+  // zur Sicherheit auch jeder 15.12.
+  window.TURNIER_WEIHNACHTEN = new URLSearchParams(location.search).get('anlass') === 'weihnachten'
+    || /-12-15$/.test(window.TURNIER_DATUM || '');
+  if (window.TURNIER_WEIHNACHTEN) {
+    document.body.classList.add('weihnachten');
+    const t = document.querySelector('.top-title');
+    if (t && t.lastChild) t.lastChild.textContent = ' 🎄 Weihnachtsturnier – Auslosung 🎄';
+    document.title = 'Weihnachtsturnier – Auslosung';
+    const schnee = document.createElement('div');
+    schnee.className = 'schnee';
+    schnee.setAttribute('aria-hidden', 'true');
+    for (let i = 0; i < 45; i++) {
+      const f = document.createElement('span');
+      f.textContent = i % 3 ? '•' : '❄';
+      f.style.left = (Math.random() * 100) + '%';
+      f.style.fontSize = (i % 3 ? 6 + Math.random() * 8 : 12 + Math.random() * 10) + 'px';
+      f.style.animationDuration = (9 + Math.random() * 10) + 's';
+      f.style.animationDelay = -(Math.random() * 18) + 's';
+      schnee.appendChild(f);
+    }
+    document.body.insertBefore(schnee, document.body.firstChild);
+  }
   if (window.TURNIER_VEREIN) {
     const v = window.TURNIER_VEREIN;
     document.getElementById('vereinLogo').src = v.logo;
@@ -1152,7 +1211,13 @@
     });
     const kugelVon = name => kugeln.find(k => k.name === name);
 
-    const g = 6 * R, omega = 2.4, vMax = 9 * R;
+    const g = 6 * R, omega = 3.6, vMax = 13 * R; // Schwerkraft, Drehzahl, Höchstgeschwindigkeit
+    // Farben der Trommel (Weihnachtsturnier: rot/grün/gold)
+    const FARBE = window.TURNIER_WEIHNACHTEN
+      ? { glas: 'rgba(252,165,165,0.3)', speiche: 'rgba(22,101,52,0.25)', rand: '#b91c1c',
+          ablage: 'rgba(22,101,52,0.07)', ablageRand: 'rgba(22,101,52,0.45)', titel: '#b91c1c' }
+      : { glas: 'rgba(196,181,253,0.35)', speiche: 'rgba(109,40,217,0.18)', rand: '#6d28d9',
+          ablage: 'rgba(124,58,237,0.07)', ablageRand: 'rgba(124,58,237,0.35)', titel: '#6d28d9' };
     let winkel = 0, letzteZeit = performance.now(), letzterKlick = 0;
     let titel = 'Die Kugeln werden gemischt …';
 
@@ -1163,9 +1228,14 @@
         for (const k of imTrommel) {
           k.vy += g * h;
           // Luftstrom von unten wirbelt die Kugeln auf (wie bei einer Lotto-Trommel)
-          if (k.y > cy + R * 0.05) {
-            k.vy -= g * (1.8 + Math.random() * 2.2) * h;
-            k.vx += (Math.random() - 0.5) * g * 4 * h;
+          if (k.y > cy - R * 0.25) {
+            k.vy -= g * (2.0 + Math.random() * 3.2) * h;
+            k.vx += (Math.random() - 0.5) * g * 7 * h;
+          }
+          // gelegentliche Stöße in zufällige Richtung, damit nichts zur Ruhe kommt
+          if (Math.random() < 0.012) {
+            const w = Math.random() * Math.PI * 2;
+            k.vx += Math.cos(w) * R * 4; k.vy += Math.sin(w) * R * 4 - R * 2;
           }
           const v = Math.hypot(k.vx, k.vy);
           if (v > vMax) { k.vx *= vMax / v; k.vy *= vMax / v; }
@@ -1177,9 +1247,9 @@
             k.x = cx + nx * (R - r); k.y = cy + ny * (R - r);
             const vn = k.vx * nx + k.vy * ny;
             if (vn > 0) {
-              k.vx -= 1.6 * vn * nx; k.vy -= 1.6 * vn * ny;
+              k.vx -= 1.85 * vn * nx; k.vy -= 1.85 * vn * ny;
               // Mitnahme durch die drehende Trommel
-              const tx = -ny, ty = nx, vt = k.vx * tx + k.vy * ty, dv = (omega * R - vt) * 0.08;
+              const tx = -ny, ty = nx, vt = k.vx * tx + k.vy * ty, dv = (omega * R - vt) * 0.15;
               k.vx += dv * tx; k.vy += dv * ty;
               const jetzt = performance.now();
               if (vn > R * 2 && jetzt - letzterKlick > 70) { letzterKlick = jetzt; playTick(); }
@@ -1246,11 +1316,11 @@
       // Trommel (Glas)
       const glas = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
       glas.addColorStop(0, 'rgba(255,255,255,0.95)');
-      glas.addColorStop(1, 'rgba(196,181,253,0.35)');
+      glas.addColorStop(1, FARBE.glas);
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
       ctx.fillStyle = glas; ctx.fill();
       // drehende Speichen
-      ctx.strokeStyle = 'rgba(109,40,217,0.18)'; ctx.lineWidth = 3;
+      ctx.strokeStyle = FARBE.speiche; ctx.lineWidth = 3;
       for (let i = 0; i < 6; i++) {
         const w = winkel + i * Math.PI / 3;
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(w) * R, cy + Math.sin(w) * R); ctx.stroke();
@@ -1259,25 +1329,34 @@
       kugeln.forEach(k => { if (k.zustand === 'trommel') zeichneKugel(k.x, k.y, r, k); });
       // Glanz und Rand
       ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
-      ctx.lineWidth = 8; ctx.strokeStyle = '#6d28d9'; ctx.stroke();
+      ctx.lineWidth = 8; ctx.strokeStyle = FARBE.rand; ctx.stroke();
       ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, Math.PI * 1.1, Math.PI * 1.45);
       ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fillStyle = '#6d28d9'; ctx.fill();
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fillStyle = FARBE.rand; ctx.fill();
+      if (window.TURNIER_WEIHNACHTEN) {
+        // Stern oben auf der Trommel, Tannenbäume neben dem Gestell
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `${Math.round(R * 0.32)}px serif`;
+        ctx.fillText('⭐', cx, cy - R - 2);
+        ctx.font = `${Math.round(R * 0.42)}px serif`;
+        ctx.fillText('🎄', cx - R * 0.98, cy + R * 0.82);
+        ctx.fillText('🎄', cx + R * 0.98, cy + R * 0.82);
+      }
       // Auslass
       ctx.beginPath(); ctx.arc(auslass.x, auslass.y, r * 1.25, 0, Math.PI * 2);
       ctx.fillStyle = '#fbbf24'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#a16207'; ctx.stroke();
       // Ablage
-      ctx.fillStyle = 'rgba(124,58,237,0.07)'; ctx.strokeStyle = 'rgba(124,58,237,0.35)'; ctx.lineWidth = 1.5;
+      ctx.fillStyle = FARBE.ablage; ctx.strokeStyle = FARBE.ablageRand; ctx.lineWidth = 1.5;
       ctx.beginPath();
       if (ctx.roundRect) ctx.roundRect(ablage.x, ablage.y, ablage.w, ablage.h, 14); else ctx.rect(ablage.x, ablage.y, ablage.w, ablage.h);
       ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#6d28d9'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.fillStyle = FARBE.titel; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
       ctx.font = `800 ${breit ? 20 : 17}px Inter, system-ui, sans-serif`;
       ctx.fillText(titel, ablage.x + ablage.w / 2, ablage.y - 10);
       // Kugeln auf dem Weg in die Ablage und in der Ablage (mit Namen)
       kugeln.forEach(k => {
         if (k.zustand === 'raus') {
-          const t = Math.min(1, (jetzt - k.start) / 650), e = 1 - Math.pow(1 - t, 3);
+          const t = Math.min(1, (jetzt - k.start) / 950), e = 1 - Math.pow(1 - t, 3);
           const kx = auslass.x, ky = auslass.y - (breit ? R * 0.35 : -R * 0.1);
           const x = (1 - e) * (1 - e) * k.x0 + 2 * (1 - e) * e * kx + e * e * k.zx;
           const y = (1 - e) * (1 - e) * k.y0 + 2 * (1 - e) * e * ky + e * e * slotY;
@@ -1307,7 +1386,7 @@
     requestAnimationFrame(frame);
 
     // --- Ablauf: je Tisch alle Kugeln gemeinsam ziehen ---
-    const T0 = 2200, TPRO = 2400;
+    const T0 = 3500, TPRO = 3800; // Mischen vorab, Zeit je Tisch (ms)
     const spaeter = (ms, fn) => setTimeout(() => { if (lauf === trommelLauf) fn(); }, ms);
 
     function fliegeZumSitz(k, a, i) {
@@ -1335,7 +1414,7 @@
         { transform: `translate(${x0}px, ${y0}px) scale(1)` },
         { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 60}px) scale(1.15)`, offset: 0.45 },
         { transform: `translate(${x1}px, ${y1}px) scale(0.7)` }
-      ], { duration: 750, easing: 'ease-in-out', fill: 'forwards' });
+      ], { duration: 1050, easing: 'ease-in-out', fill: 'forwards' });
       // Abschluss per Timer statt onfinish: läuft auch, wenn der Browser Animationen drosselt
       let fertig = false;
       const ankommen = () => {
@@ -1349,7 +1428,7 @@
         playTick();
       };
       ani.onfinish = ankommen;
-      setTimeout(ankommen, 800);
+      setTimeout(ankommen, 1100);
     }
 
     assignment.forEach((a, ti) => {
@@ -1362,16 +1441,16 @@
       });
       a.members.forEach((name, j) => {
         const k = kugelVon(name);
-        spaeter(start + j * 160, () => {
+        spaeter(start + j * 300, () => {
           k.x0 = k.x; k.y0 = k.y; k.zx = slotX(j); k.start = performance.now();
           k.zustand = 'raus';
           playTick();
         });
-        spaeter(start + 1500 + j * 120, () => fliegeZumSitz(k, a, j));
+        spaeter(start + 2500 + j * 200, () => fliegeZumSitz(k, a, j));
       });
     });
 
-    spaeter(T0 + assignment.length * TPRO + 200, () => {
+    spaeter(T0 + assignment.length * TPRO + 700, () => {
       titel = 'Alle Tische gelost';
       playWinSound();
       spawnConfetti();
@@ -1581,7 +1660,9 @@
 
   // --- Confetti ---
   function spawnConfetti() {
-    const cols = ['#a78bfa','#c4b5fd','#e879f9','#f0abfc','#fbbf24','#34d399','#60a5fa'];
+    const cols = window.TURNIER_WEIHNACHTEN
+      ? ['#b91c1c','#dc2626','#166534','#16a34a','#f2c230','#fbbf24','#ffffff']
+      : ['#a78bfa','#c4b5fd','#e879f9','#f0abfc','#fbbf24','#34d399','#60a5fa'];
     const c = document.createElement('div'); c.className = 'confetti-container';
     document.body.appendChild(c);
     for (let i = 0; i < 70; i++) {

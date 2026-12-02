@@ -890,7 +890,11 @@ function loadPlayers(text) {
                 console.warn('Teilnehmer konnten nicht übergeben werden:', e);
             }
             const serie = currentRound === 2 ? 2 : 1;
-            window.location.href = 'turnier.html?datum=' + datum + '&serie=' + serie + (VEREIN.extern ? '&club=' + VEREIN.id : '');
+            // Weihnachtsturnier (Sondertag mit "Weihnacht" im Namen): weihnachtliche Auslosung
+            const sonder = EXTRA_SPIELTAGE.find(e => e.iso === datum);
+            const weihnachten = /weihnacht/i.test((sonder && sonder.name) || SPIELTAG_NAMEN[datum] || '');
+            window.location.href = 'turnier.html?datum=' + datum + '&serie=' + serie + (VEREIN.extern ? '&club=' + VEREIN.id : '')
+                + (weihnachten ? '&anlass=weihnachten' : '');
         }
 
         // ===== Auslosung im Zwischenstand anzeigen =====
@@ -1924,7 +1928,7 @@ function updateRanking() {
         };
     </script>
     <div class="footer">
-    © 2026 by Frank Bertram (V1.31)
+    © 2026 by Frank Bertram (V1.33)
     </div>
 
     <div id="gesamtlisteModal" style="display:none;position:fixed;inset:0;background:white;z-index:2000;overflow:auto;padding:20px;box-sizing:border-box;">
@@ -4394,30 +4398,38 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 snap.forEach(ds => { const x = ds.data(); if (x && x.bild) gesichter[ds.id] = x.bild; });
             } catch (e) { console.warn('Gesichter nicht lesbar:', e && e.code); }
         }
-        // Bild -> quadratischer Ausschnitt 160×160 als JPEG. Quadratische Bilder ganz,
-        // Hochformat (Porträt): Kopfbereich oben in der Mitte, Querformat: Mitte.
-        function bildZuGesicht(file) {
+        // Bild-Datei laden (Image-Element)
+        function ladeBild(file) {
             return new Promise((resolve, reject) => {
                 const url = URL.createObjectURL(file);
                 const img = new Image();
-                img.onload = () => {
-                    const w = img.naturalWidth, h = img.naturalHeight;
-                    let s, cx, cy;
-                    if (Math.abs(w - h) <= w * 0.05) { s = Math.min(w, h); cx = w / 2; cy = h / 2; }
-                    else if (h > w) { s = w * 0.5; cx = w / 2; cy = h * 0.29; }
-                    else { s = h * 0.7; cx = w / 2; cy = h * 0.42; }
-                    const x = Math.max(0, Math.min(w - s, cx - s / 2)), y = Math.max(0, Math.min(h - s, cy - s / 2));
-                    const c = document.createElement('canvas');
-                    c.width = c.height = 160;
-                    const g = c.getContext('2d');
-                    g.imageSmoothingQuality = 'high';
-                    g.drawImage(img, x, y, s, s, 0, 0, 160, 160);
-                    URL.revokeObjectURL(url);
-                    resolve(c.toDataURL('image/jpeg', 0.82));
-                };
+                img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
                 img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild nicht lesbar: ' + file.name)); };
                 img.src = url;
             });
+        }
+        // Vorschlag für den quadratischen Ausschnitt (Bildpixel): quadratische Bilder ganz,
+        // Hochformat (Porträt): Kopfbereich oben in der Mitte, Querformat: Mitte.
+        function startAusschnitt(w, h) {
+            let s, cx, cy;
+            if (Math.abs(w - h) <= w * 0.05) { s = Math.min(w, h); cx = w / 2; cy = h / 2; }
+            else if (h > w) { s = w * 0.5; cx = w / 2; cy = h * 0.29; }
+            else { s = h * 0.7; cx = w / 2; cy = h * 0.42; }
+            return { x: Math.max(0, Math.min(w - s, cx - s / 2)), y: Math.max(0, Math.min(h - s, cy - s / 2)), s };
+        }
+        // Ausschnitt -> 160×160 JPEG als Data-URL
+        function ausschnittZuGesicht(img, a) {
+            const c = document.createElement('canvas');
+            c.width = c.height = 160;
+            const g = c.getContext('2d');
+            g.imageSmoothingQuality = 'high';
+            g.drawImage(img, a.x, a.y, a.s, a.s, 0, 0, 160, 160);
+            return c.toDataURL('image/jpeg', 0.82);
+        }
+        // Sammel-Upload: automatischer Ausschnitt
+        async function bildZuGesicht(file) {
+            const img = await ladeBild(file);
+            return ausschnittZuGesicht(img, startAusschnitt(img.naturalWidth, img.naturalHeight));
         }
         async function speichereGesicht(name, bild) {
             const key = gesichtSchluessel(name);
@@ -4432,15 +4444,174 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 inp.click();
             });
         }
-        window.mvFotoWaehlen = async function(i) {
+
+        // ===== Foto-Dialog (Mitspieler-Verwaltung): Bild wählen, Ausschnitt festlegen, löschen =====
+        // Ausschnitt: runder Rahmen fest in der Mitte, Bild verschieben (Maus/Finger), zoomen
+        // (Schieberegler, Mausrad, zwei Finger). Gespeichert wird sofort mit „Übernehmen“.
+        window.mvFotoWaehlen = function(i) {
             const e = mitspielerVerwData[i];
             if (!e || !e.name.trim()) { alert('Bitte zuerst den Namen eintragen.'); return; }
-            const [file] = await waehleBilder(false);
-            if (!file) return;
-            try {
-                await speichereGesicht(e.name.trim(), await bildZuGesicht(file));
-                renderMitspielerVerw();
-            } catch (err) { alert('Foto nicht gespeichert: ' + (err.message || err)); }
+            const name = e.name.trim();
+            const key = gesichtSchluessel(name);
+            const ov = document.createElement('div');
+            ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.55);z-index:3000;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;';
+            const knopf = (farbe) => `background:${farbe};color:white;border:none;border-radius:4px;padding:8px 14px;cursor:pointer;font-size:14px;margin:0;width:auto;`;
+            ov.innerHTML = `<div style="background:white;border-radius:10px;padding:16px 18px;max-width:94vw;box-shadow:0 10px 40px rgba(0,0,0,0.35);text-align:center;">
+                <div style="font-size:18px;font-weight:700;margin-bottom:10px;">Foto – ${escapeHtmlAttr(name)}</div>
+                <div data-teil="ansicht"></div>
+                <div data-teil="editor" style="display:none;">
+                    <canvas data-teil="cv" style="touch-action:none;cursor:grab;border-radius:8px;display:block;margin:0 auto;"></canvas>
+                    <div style="display:flex;align-items:center;gap:10px;justify-content:center;margin:10px 0 4px;">
+                        <span style="font-size:18px;">➖</span>
+                        <input type="range" data-teil="zoom" min="0" max="1000" value="0" style="width:200px;">
+                        <span style="font-size:18px;">➕</span>
+                        <canvas data-teil="vorschau" width="64" height="64" style="width:64px;height:64px;border-radius:50%;border:2px solid #ccc;margin-left:8px;"></canvas>
+                    </div>
+                    <div style="font-size:12px;color:#666;margin-bottom:8px;">Bild verschieben und zoomen, bis das Gesicht im Kreis sitzt.</div>
+                </div>
+                <div data-teil="knoepfe" style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px;"></div>
+            </div>`;
+            document.body.appendChild(ov);
+            const teil = n => ov.querySelector(`[data-teil="${n}"]`);
+            const schliessen = () => { window.removeEventListener('keydown', taste); ov.remove(); };
+            const taste = ev => { if (ev.key === 'Escape') schliessen(); };
+            window.addEventListener('keydown', taste);
+            ov.addEventListener('click', ev => { if (ev.target === ov) schliessen(); });
+
+            function zeigeAnsicht() {
+                const bild = gesichter[key];
+                teil('editor').style.display = 'none';
+                teil('ansicht').style.display = 'block';
+                teil('ansicht').innerHTML = bild
+                    ? `<img src="${bild}" alt="" style="width:160px;height:160px;border-radius:50%;object-fit:cover;border:3px solid #ddd;">`
+                    : '<div style="width:160px;height:160px;border-radius:50%;border:2px dashed #bbb;margin:0 auto;display:flex;align-items:center;justify-content:center;color:#999;font-size:40px;">📷</div><div style="color:#777;font-size:13px;margin-top:6px;">Noch kein Foto</div>';
+                const k = teil('knoepfe');
+                k.innerHTML = `<button data-k="neu" style="${knopf('#1976d2')}">🖼 Bild auswählen …</button>`
+                    + (bild ? `<button data-k="loeschen" style="${knopf('#c62828')}">🗑 Foto löschen</button>` : '')
+                    + `<button data-k="zu" style="${knopf('#9e9e9e')}">Schließen</button>`;
+                k.querySelector('[data-k="neu"]').onclick = waehlen;
+                k.querySelector('[data-k="zu"]').onclick = schliessen;
+                if (bild) k.querySelector('[data-k="loeschen"]').onclick = async () => {
+                    if (!confirm(`Foto von ${name} löschen?`)) return;
+                    try {
+                        await deleteDoc(doc(db, BEREICH + 'gesichter', key));
+                        delete gesichter[key];
+                        renderMitspielerVerw();
+                        zeigeAnsicht();
+                    } catch (err) { alert('Foto nicht gelöscht: ' + (err.message || err)); }
+                };
+            }
+
+            async function waehlen() {
+                const [file] = await waehleBilder(false);
+                if (!file) return;
+                let img;
+                try { img = await ladeBild(file); } catch (err) { alert(err.message || err); return; }
+                editor(img);
+            }
+
+            function editor(img) {
+                teil('ansicht').style.display = 'none';
+                teil('editor').style.display = 'block';
+                const W = img.naturalWidth, H = img.naturalHeight;
+                const V = Math.round(Math.min(360, window.innerWidth * 0.82, window.innerHeight * 0.55)); // Sichtfeld (px)
+                const D = V * 0.8;                       // Kreisdurchmesser (px)
+                const cv = teil('cv'), dpr = window.devicePixelRatio || 1;
+                cv.width = cv.height = Math.round(V * dpr);
+                cv.style.width = cv.style.height = V + 'px';
+                const ctx = cv.getContext('2d');
+                const vctx = teil('vorschau').getContext('2d');
+                const sMin = D / Math.min(W, H), sMax = Math.max(sMin * 1.01, D / 40);
+                const a0 = startAusschnitt(W, H);
+                let s = D / a0.s;                         // Pixel im Sichtfeld je Bildpixel
+                let ox = V / 2 - (a0.x + a0.s / 2) * s, oy = V / 2 - (a0.y + a0.s / 2) * s;
+                const zoom = teil('zoom');
+                const zuRegler = () => { zoom.value = String(Math.round(1000 * Math.log(s / sMin) / Math.log(sMax / sMin))); };
+                function begrenzen() {
+                    s = Math.max(sMin, Math.min(sMax, s));
+                    const k0 = V / 2 - D / 2, k1 = V / 2 + D / 2;   // Kreis muss im Bild liegen
+                    ox = Math.min(k0, Math.max(k1 - W * s, ox));
+                    oy = Math.min(k0, Math.max(k1 - H * s, oy));
+                }
+                function ausschnitt() { return { x: (V / 2 - D / 2 - ox) / s, y: (V / 2 - D / 2 - oy) / s, s: D / s }; }
+                function zeichnen() {
+                    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+                    ctx.fillStyle = '#222'; ctx.fillRect(0, 0, V, V);
+                    ctx.drawImage(img, ox, oy, W * s, H * s);
+                    ctx.beginPath(); ctx.rect(0, 0, V, V); ctx.arc(V / 2, V / 2, D / 2, 0, Math.PI * 2, true);
+                    ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fill();
+                    ctx.beginPath(); ctx.arc(V / 2, V / 2, D / 2, 0, Math.PI * 2);
+                    ctx.lineWidth = 2; ctx.strokeStyle = 'white'; ctx.stroke();
+                    const a = ausschnitt();
+                    vctx.clearRect(0, 0, 64, 64);
+                    vctx.drawImage(img, a.x, a.y, a.s, a.s, 0, 0, 64, 64);
+                }
+                function zoomeUm(neuS, px, py) {          // Zoom um Punkt (px, py) im Sichtfeld
+                    const alt = s;
+                    s = Math.max(sMin, Math.min(sMax, neuS));
+                    ox = px - (px - ox) * s / alt; oy = py - (py - oy) * s / alt;
+                    begrenzen(); zuRegler(); zeichnen();
+                }
+                zoom.oninput = () => zoomeUm(sMin * Math.pow(sMax / sMin, Number(zoom.value) / 1000), V / 2, V / 2);
+                cv.onwheel = ev => {
+                    ev.preventDefault();
+                    const r = cv.getBoundingClientRect();
+                    zoomeUm(s * Math.exp(-ev.deltaY * 0.0015), ev.clientX - r.left, ev.clientY - r.top);
+                };
+                const zeiger = new Map();
+                let pinch = null;
+                cv.onpointerdown = ev => {
+                    cv.setPointerCapture(ev.pointerId);
+                    zeiger.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+                    cv.style.cursor = 'grabbing';
+                    if (zeiger.size === 2) {
+                        const [p1, p2] = [...zeiger.values()];
+                        pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), s };
+                    }
+                };
+                cv.onpointermove = ev => {
+                    const alt = zeiger.get(ev.pointerId);
+                    if (!alt) return;
+                    const neu = { x: ev.clientX, y: ev.clientY };
+                    zeiger.set(ev.pointerId, neu);
+                    if (zeiger.size === 1) {
+                        ox += neu.x - alt.x; oy += neu.y - alt.y;
+                        begrenzen(); zeichnen();
+                    } else if (zeiger.size === 2 && pinch) {
+                        const [p1, p2] = [...zeiger.values()];
+                        const r = cv.getBoundingClientRect();
+                        zoomeUm(pinch.s * Math.hypot(p1.x - p2.x, p1.y - p2.y) / pinch.d,
+                            (p1.x + p2.x) / 2 - r.left, (p1.y + p2.y) / 2 - r.top);
+                    }
+                };
+                cv.onpointerup = cv.onpointercancel = ev => {
+                    zeiger.delete(ev.pointerId);
+                    if (zeiger.size < 2) pinch = null;
+                    if (!zeiger.size) cv.style.cursor = 'grab';
+                };
+                begrenzen(); zuRegler(); zeichnen();
+                const k = teil('knoepfe');
+                k.innerHTML = `<button data-k="ok" style="${knopf('#388e3c')}">✔ Übernehmen</button>`
+                    + `<button data-k="anderes" style="${knopf('#1976d2')}">Anderes Bild …</button>`
+                    + `<button data-k="abbruch" style="${knopf('#9e9e9e')}">Abbrechen</button>`;
+                k.querySelector('[data-k="anderes"]').onclick = waehlen;
+                k.querySelector('[data-k="abbruch"]').onclick = zeigeAnsicht;
+                k.querySelector('[data-k="ok"]').onclick = async (ev) => {
+                    ev.target.disabled = true;
+                    try {
+                        await speichereGesicht(name, ausschnittZuGesicht(img, ausschnitt()));
+                        renderMitspielerVerw();
+                        zeigeAnsicht();
+                    } catch (err) {
+                        ev.target.disabled = false;
+                        alert('Foto nicht gespeichert: ' + (err.message || err));
+                    }
+                };
+                // Testzugriff (Browser-Prüfung)
+                ov._editor = { ausschnitt, zoomeUm, get s() { return s; } };
+            }
+
+            zeigeAnsicht();
         };
         window.mvFotoLoeschen = async function(i) {
             const e = mitspielerVerwData[i];
@@ -4666,7 +4837,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 if (mvPrivatLesbar) {
                     const bild = gesichter[gesichtSchluessel(e.name)];
                     html += `<td style="${cell}text-align:center;white-space:nowrap;padding:3px 4px;">` + (bild
-                        ? `<img src="${bild}" alt="" onclick="mvFotoWaehlen(${i})" title="Foto ersetzen" style="width:40px;height:40px;border-radius:50%;object-fit:cover;cursor:pointer;vertical-align:middle;"><button onclick="mvFotoLoeschen(${i})" title="Foto löschen" style="background:none;border:none;color:#999;cursor:pointer;font-size:13px;padding:0 0 0 3px;vertical-align:top;">×</button>`
+                        ? `<img src="${bild}" alt="" onclick="mvFotoWaehlen(${i})" title="Foto ändern (Ausschnitt wählen, löschen)" style="width:40px;height:40px;border-radius:50%;object-fit:cover;cursor:pointer;vertical-align:middle;"><button onclick="mvFotoLoeschen(${i})" title="Foto löschen" style="background:none;border:none;color:#c62828;cursor:pointer;font-size:15px;padding:0 0 0 4px;vertical-align:middle;margin:0;width:auto;">🗑</button>`
                         : `<button onclick="mvFotoWaehlen(${i})" title="Foto hinzufügen" style="width:40px;height:40px;border-radius:50%;border:1px dashed #aaa;background:#fafafa;cursor:pointer;font-size:16px;padding:0;">📷</button>`) + '</td>';
                 }
                 html += `<td style="${cell}"><input type="text" value="${escapeHtmlAttr(e.name)}" oninput="mvSet(${i},'name',this.value)" style="${inputStyle}"></td>`;
