@@ -516,6 +516,52 @@
     letter-spacing: 0;
   }
 
+  /* --- Lostrommel (Darstellung 'trommel'): Canvas über den Tischen --- */
+  .trommel-box {
+    margin: 0.2rem 0 0.5rem;
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius-lg);
+    background: linear-gradient(180deg, #faf7ff 0%, #efe9fb 100%);
+    overflow: hidden;
+    transition: opacity 0.6s ease;
+    position: sticky;   /* bleibt sichtbar, wenn untere Tische ins Bild scrollen */
+    top: 4px;
+    z-index: 5;
+  }
+  .trommel-box canvas { display: block; width: 100%; height: auto; }
+  .trommel-box.aus { opacity: 0; }
+  /* Sitz, der noch auf seine Kugel wartet */
+  .seat.wartet {
+    color: var(--text-muted);
+    text-shadow: none;
+    background: rgba(124, 58, 237, 0.05);
+    border-style: dashed;
+    border-color: #c4b5fd;
+    box-shadow: none;
+  }
+  .seat.wartet::before { background: transparent; border-style: dashed; border-color: #c4b5fd; box-shadow: none; }
+  .seat.wartet .s-name { font-size: 1.3rem; opacity: 0.5; }
+  .seat.angekommen { animation: sitzPlopp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  @keyframes sitzPlopp {
+    0%   { transform: scale(0.85); filter: brightness(1.5); }
+    100% { transform: scale(1);    filter: brightness(1); }
+  }
+  /* Kugel, die aus der Ablage zum Sitz fliegt */
+  .flug-kugel {
+    position: fixed;
+    left: 0; top: 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    font-weight: 800;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.3);
+    pointer-events: none;
+    z-index: 90;
+  }
+
   /* --- Speicher-Status --- */
   .save-status {
     font-size: 0.72rem;
@@ -550,6 +596,7 @@
     <div class="clock" id="clock"></div>
     <div class="top-title"><img id="vereinLogo" src="Skat.png" alt="" style="height:1.3em;vertical-align:middle;border-radius:3px;"> Turnier-Auslosung</div>
     <div class="top-actions">
+    <button class="nav-link" id="darstellungBtn" onclick="toggleDarstellung()" title="Darstellung der Auslosung umschalten (Lostrommel / Walzen) – gilt ab der nächsten Auslosung"></button>
     <button class="nav-link" id="authBtn" onclick="toggleAuth()" title="Mit Google anmelden">Anmelden</button>
     <a class="nav-link" href="spieltag.html" id="zurueckLink" title="Zur Auslosung Tisch 1">&larr; Tisch 1</a>
     <button class="sound-toggle" onclick="toggleSound()" title="Sound an/aus">
@@ -578,6 +625,7 @@
   <!-- Step 2: Auslosung -->
   <div id="stepDraw" style="display:none">
     <div class="phase-label" id="drawLabel"></div>
+    <div class="trommel-box" id="trommelBox" style="display:none"><canvas id="trommelCanvas"></canvas></div>
     <div class="tables-grid" id="tablesGrid"></div>
 
     <div class="save-status" id="saveStatus"></div>
@@ -593,7 +641,7 @@
 <!-- Firebase / Firestore (ES-Modul via CDN) -->
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/11.3.1/firebase-app.js";
-  import { getFirestore, doc, getDoc, setDoc, serverTimestamp }
+  import { getFirestore, doc, getDoc, setDoc, getDocs, collection, serverTimestamp }
     from "https://www.gstatic.com/firebasejs/11.3.1/firebase-firestore.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged }
     from "https://www.gstatic.com/firebasejs/11.3.1/firebase-auth.js";
@@ -622,7 +670,24 @@
   // Haupt-Script über An-/Abmeldungen informieren (aktualisiert UI)
   onAuthStateChanged(auth, (user) => {
     if (typeof window.onAuthChanged === 'function') window.onAuthChanged(user);
+    if (user) ladeGesichter();
   });
+
+  // Gesichtsbilder für die Lostrommel (nur Spielleiter dürfen lesen; gepflegt in der
+  // Mitspieler-Verwaltung der Spieltag-Seite). Schlüssel -> Image, siehe gesichtSchluessel().
+  async function ladeGesichter() {
+    try {
+      const v = window.TURNIER_VEREIN;
+      const snap = await getDocs(collection(db, (v ? `vereine/${v.id}/` : "") + "gesichter"));
+      snap.forEach(ds => {
+        const x = ds.data();
+        if (!x || !x.bild) return;
+        const img = new Image();
+        img.onload = () => { window.TURNIER_GESICHTER[ds.id] = img; };
+        img.src = x.bild;
+      });
+    } catch (e) { console.warn("Gesichter nicht lesbar:", e && e.code); }
+  }
 
   // Wird vom Haupt-Script (saveDraw) aufgerufen. Feste Dokument-ID je Tag und Serie
   // (z. B. 2026-12-15_S1): erneutes Speichern überschreibt statt Duplikate anzulegen.
@@ -818,6 +883,7 @@
   function redraw() { runDraw(); }
 
   function backToNames() {
+    trommelLauf++;
     document.getElementById('stepDraw').style.display = 'none';
     document.getElementById('stepNames').style.display = 'block';
     document.getElementById('namesInput').focus();
@@ -884,6 +950,10 @@
         perm.splice(startOfThrees, 0, preferredToThree);
       }
     }
+
+    trommelLauf++; // eine evtl. noch laufende Lostrommel anhalten
+    if (darstellung === 'trommel') { runTrommel(perm, sizes); return; }
+    document.getElementById('trommelBox').style.display = 'none';
 
     const n = players.length;
 
@@ -956,6 +1026,370 @@
     });
 
     spinAll();
+  }
+
+  // ===== Lostrommel =====
+  // Darstellung umschaltbar (Kopfzeile), gemerkt in localStorage 'turnier_darstellung'.
+  // Die Zuordnung steht wie bei den Walzen vorher fest (perm); die Trommel zeigt sie nur an:
+  // Kugeln mit Initialen wirbeln in der Trommel, dann kommen je Tisch alle Kugeln gemeinsam
+  // in die Ablage und fliegen von dort auf ihre Plätze im Sitzplan.
+  let darstellung = 'trommel';
+  try { if (localStorage.getItem('turnier_darstellung') === 'walzen') darstellung = 'walzen'; } catch (e) {}
+  let trommelLauf = 0; // Zähler: jede neue Auslosung beendet eine laufende Trommel
+
+  function zeigeDarstellung() {
+    document.getElementById('darstellungBtn').textContent = darstellung === 'trommel' ? '🎱 Lostrommel' : '🎰 Walzen';
+  }
+  function toggleDarstellung() {
+    darstellung = darstellung === 'trommel' ? 'walzen' : 'trommel';
+    try { localStorage.setItem('turnier_darstellung', darstellung); } catch (e) {}
+    zeigeDarstellung();
+  }
+
+  // Gesichtsbilder (vom Firestore-Modul nach der Anmeldung gefüllt): Schlüssel -> Image
+  window.TURNIER_GESICHTER = window.TURNIER_GESICHTER || {};
+  // Gleiche Schlüsselbildung wie in der Spieltag-Seite: "Faßbender, Kai" -> "fassbender_kai"
+  function gesichtSchluessel(name) {
+    return String(name || '').toLowerCase()
+      .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+      .replace(/,/g, '_').replace(/[^a-z0-9_]+/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '');
+  }
+  function gesichtVon(name) { return window.TURNIER_GESICHTER[gesichtSchluessel(name)] || null; }
+
+  function initialen(full) {
+    const n = splitName(full);
+    let s = (n.vorname.charAt(0) + n.nachname.charAt(0)).toUpperCase();
+    if (!n.nachname) s = n.vorname.slice(0, 2).toUpperCase();
+    return s || '?';
+  }
+
+  // Farbe heller/dunkler (für den Kugel-Glanz)
+  function farbeMisch(hex, f) {
+    const v = parseInt(hex.slice(1), 16);
+    const k = c => Math.max(0, Math.min(255, Math.round(f > 0 ? c + (255 - c) * f : c * (1 + f))));
+    return `rgb(${k(v >> 16)},${k((v >> 8) & 255)},${k(v & 255)})`;
+  }
+
+  function sitzplanLeerHtml(a) {
+    const SEATS = ['s-tl', 's-tr', 's-br', 's-bl'];
+    let seats = '';
+    for (let i = 0; i < 4; i++) {
+      seats += i < a.size
+        ? `<div class="seat ${SEATS[i]} wartet" data-sitz="${i}"><span class="s-no">${i + 1}</span><span class="s-name">?</span></div>`
+        : `<div class="seat ${SEATS[i]} empty"><span>frei</span></div>`;
+    }
+    return seats + `<div class="seat-table"><span>Tisch</span><span class="st-num">${a.table}</span></div>`;
+  }
+
+  function runTrommel(perm, sizes) {
+    const lauf = trommelLauf;
+    const n = players.length;
+    assignment = [];
+    rolls = [];
+    tableCards = [];
+    const grid = document.getElementById('tablesGrid');
+    grid.innerHTML = '';
+
+    // Tische mit leerem Sitzplan (Sitze warten auf ihre Kugel)
+    let p = 0;
+    sizes.forEach((size, ti) => {
+      const members = perm.slice(p, p + size); p += size;
+      const a = { table: ti + 1, size, members };
+      assignment.push(a);
+      const card = document.createElement('div');
+      card.className = 'table-card';
+      card.style.animationDelay = (ti * 0.05) + 's';
+      card.innerHTML = `<div class="table-head">Tisch ${ti + 1}<span class="size-tag">${size}er</span></div>`;
+      const map = document.createElement('div');
+      map.className = 'seatmap';
+      map.innerHTML = sitzplanLeerHtml(a);
+      card.appendChild(map);
+      grid.appendChild(card);
+      tableCards.push(card);
+    });
+
+    // --- Canvas und Aufteilung ---
+    const box = document.getElementById('trommelBox');
+    const cv = document.getElementById('trommelCanvas');
+    box.style.display = 'block';
+    box.classList.remove('aus');
+    const W = Math.max(280, box.clientWidth);
+    const breit = W >= 560;
+    const H = breit ? Math.round(Math.min(400, Math.max(260, W * 0.42))) : Math.round(W * 1.15);
+    const dpr = window.devicePixelRatio || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    let R, cx, cy, ablage; // Trommelradius/-mitte, Ablage (Rechteck)
+    if (breit) {
+      R = Math.min(H / 2 - 30, W * 0.27);
+      cx = 24 + R; cy = H / 2 + 6;
+      const x0 = cx + R + 40;
+      ablage = { x: x0, y: cy - 85, w: W - 20 - x0, h: 175 };
+    } else {
+      R = Math.min(W / 2 - 24, H * 0.32);
+      cx = W / 2; cy = 34 + R;
+      ablage = { x: 16, y: cy + R + 40, w: W - 32, h: H - (cy + R + 40) - 14 };
+    }
+    // Kugelgröße: alle Kugeln füllen etwa 48 % der Trommelfläche
+    const r = Math.min(R * 0.19, R * Math.sqrt(0.48 / Math.max(n, 1)));
+    const maxProTisch = Math.max(...sizes);
+    const rA = Math.max(20, Math.min(ablage.w / maxProTisch / 2.4, ablage.h * 0.24, 40)); // Kugel in der Ablage
+    const slotX = j => ablage.x + ablage.w * (j + 0.5) / maxProTisch;
+    const slotY = ablage.y + ablage.h * 0.38;
+    const auslass = { x: breit ? cx + R * 0.72 : cx, y: breit ? cy - R * 0.72 : cy + R }; // Öffnung der Trommel
+
+    // Kugeln zufällig in der unteren Trommelhälfte verteilen
+    const kugeln = players.map((name, idx) => {
+      const w = Math.random() * Math.PI, d = Math.random() * (R - r * 1.5);
+      return {
+        name, txt: initialen(name), farbe: colorFor(idx),
+        x: cx + Math.cos(w) * d, y: cy + Math.sin(w) * d * 0.9,
+        vx: (Math.random() - 0.5) * R, vy: (Math.random() - 0.5) * R,
+        zustand: 'trommel', rr: r
+      };
+    });
+    const kugelVon = name => kugeln.find(k => k.name === name);
+
+    const g = 6 * R, omega = 2.4, vMax = 9 * R;
+    let winkel = 0, letzteZeit = performance.now(), letzterKlick = 0;
+    let titel = 'Die Kugeln werden gemischt …';
+
+    function physik(dt) {
+      const sub = 3, h = dt / sub;
+      const imTrommel = kugeln.filter(k => k.zustand === 'trommel');
+      for (let s = 0; s < sub; s++) {
+        for (const k of imTrommel) {
+          k.vy += g * h;
+          // Luftstrom von unten wirbelt die Kugeln auf (wie bei einer Lotto-Trommel)
+          if (k.y > cy + R * 0.05) {
+            k.vy -= g * (1.8 + Math.random() * 2.2) * h;
+            k.vx += (Math.random() - 0.5) * g * 4 * h;
+          }
+          const v = Math.hypot(k.vx, k.vy);
+          if (v > vMax) { k.vx *= vMax / v; k.vy *= vMax / v; }
+          k.x += k.vx * h; k.y += k.vy * h;
+          // Trommelwand
+          const dx = k.x - cx, dy = k.y - cy, d = Math.hypot(dx, dy) || 1;
+          if (d > R - r) {
+            const nx = dx / d, ny = dy / d;
+            k.x = cx + nx * (R - r); k.y = cy + ny * (R - r);
+            const vn = k.vx * nx + k.vy * ny;
+            if (vn > 0) {
+              k.vx -= 1.6 * vn * nx; k.vy -= 1.6 * vn * ny;
+              // Mitnahme durch die drehende Trommel
+              const tx = -ny, ty = nx, vt = k.vx * tx + k.vy * ty, dv = (omega * R - vt) * 0.08;
+              k.vx += dv * tx; k.vy += dv * ty;
+              const jetzt = performance.now();
+              if (vn > R * 2 && jetzt - letzterKlick > 70) { letzterKlick = jetzt; playTick(); }
+            }
+          }
+        }
+        // Stöße der Kugeln untereinander (gleiche Masse)
+        for (let i = 0; i < imTrommel.length; i++) {
+          for (let j = i + 1; j < imTrommel.length; j++) {
+            const a = imTrommel[i], b = imTrommel[j];
+            const dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
+            if (d > 0 && d < 2 * r) {
+              const nx = dx / d, ny = dy / d, ue = (2 * r - d) / 2;
+              a.x -= nx * ue; a.y -= ny * ue; b.x += nx * ue; b.y += ny * ue;
+              const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+              if (rel < 0) {
+                const j2 = -0.95 * rel;
+                a.vx -= j2 * nx; a.vy -= j2 * ny; b.vx += j2 * nx; b.vy += j2 * ny;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    function zeichneKugel(x, y, rad, k) {
+      const bild = gesichtVon(k.name);
+      if (bild) {
+        // Gesicht in der Kugel, farbiger Rand und Glanzlicht
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.clip();
+        ctx.drawImage(bild, x - rad, y - rad, 2 * rad, 2 * rad);
+        const glanz = ctx.createRadialGradient(x - rad * 0.4, y - rad * 0.45, 0, x - rad * 0.4, y - rad * 0.45, rad * 0.9);
+        glanz.addColorStop(0, 'rgba(255,255,255,0.45)');
+        glanz.addColorStop(1, 'rgba(255,255,255,0)');
+        ctx.fillStyle = glanz; ctx.fillRect(x - rad, y - rad, 2 * rad, 2 * rad);
+        ctx.restore();
+        ctx.beginPath(); ctx.arc(x, y, rad - Math.max(1.5, rad * 0.08), 0, Math.PI * 2);
+        ctx.lineWidth = Math.max(3, rad * 0.16); ctx.strokeStyle = k.farbe; ctx.stroke();
+        return;
+      }
+      const grad = ctx.createRadialGradient(x - rad * 0.35, y - rad * 0.4, rad * 0.1, x, y, rad);
+      grad.addColorStop(0, farbeMisch(k.farbe, 0.55));
+      grad.addColorStop(0.55, k.farbe);
+      grad.addColorStop(1, farbeMisch(k.farbe, -0.35));
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `800 ${Math.round(rad * 0.85)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
+      ctx.fillText(k.txt, x, y + rad * 0.05);
+      ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+    }
+
+    function zeichne(jetzt) {
+      ctx.clearRect(0, 0, W, H);
+      // Gestell
+      ctx.strokeStyle = '#8b5a2b'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx - R * 0.55, cy + R * 0.7); ctx.lineTo(cx - R * 0.8, cy + R + 22);
+      ctx.moveTo(cx + R * 0.55, cy + R * 0.7); ctx.lineTo(cx + R * 0.8, cy + R + 22);
+      ctx.stroke();
+      // Trommel (Glas)
+      const glas = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.35, R * 0.1, cx, cy, R);
+      glas.addColorStop(0, 'rgba(255,255,255,0.95)');
+      glas.addColorStop(1, 'rgba(196,181,253,0.35)');
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.fillStyle = glas; ctx.fill();
+      // drehende Speichen
+      ctx.strokeStyle = 'rgba(109,40,217,0.18)'; ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const w = winkel + i * Math.PI / 3;
+        ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(w) * R, cy + Math.sin(w) * R); ctx.stroke();
+      }
+      // Kugeln in der Trommel
+      kugeln.forEach(k => { if (k.zustand === 'trommel') zeichneKugel(k.x, k.y, r, k); });
+      // Glanz und Rand
+      ctx.beginPath(); ctx.arc(cx, cy, R, 0, Math.PI * 2);
+      ctx.lineWidth = 8; ctx.strokeStyle = '#6d28d9'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, R * 0.86, Math.PI * 1.1, Math.PI * 1.45);
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 9, 0, Math.PI * 2); ctx.fillStyle = '#6d28d9'; ctx.fill();
+      // Auslass
+      ctx.beginPath(); ctx.arc(auslass.x, auslass.y, r * 1.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#a16207'; ctx.stroke();
+      // Ablage
+      ctx.fillStyle = 'rgba(124,58,237,0.07)'; ctx.strokeStyle = 'rgba(124,58,237,0.35)'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(ablage.x, ablage.y, ablage.w, ablage.h, 14); else ctx.rect(ablage.x, ablage.y, ablage.w, ablage.h);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#6d28d9'; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+      ctx.font = `800 ${breit ? 20 : 17}px Inter, system-ui, sans-serif`;
+      ctx.fillText(titel, ablage.x + ablage.w / 2, ablage.y - 10);
+      // Kugeln auf dem Weg in die Ablage und in der Ablage (mit Namen)
+      kugeln.forEach(k => {
+        if (k.zustand === 'raus') {
+          const t = Math.min(1, (jetzt - k.start) / 650), e = 1 - Math.pow(1 - t, 3);
+          const kx = auslass.x, ky = auslass.y - (breit ? R * 0.35 : -R * 0.1);
+          const x = (1 - e) * (1 - e) * k.x0 + 2 * (1 - e) * e * kx + e * e * k.zx;
+          const y = (1 - e) * (1 - e) * k.y0 + 2 * (1 - e) * e * ky + e * e * slotY;
+          zeichneKugel(x, y, r + (rA - r) * e, k);
+          if (t >= 1) k.zustand = 'ablage';
+        } else if (k.zustand === 'ablage') {
+          zeichneKugel(k.zx, slotY, rA, k);
+          const nm = splitName(k.name);
+          ctx.fillStyle = '#1f2937'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+          ctx.font = `700 ${breit ? 13 : 12}px Inter, system-ui, sans-serif`;
+          ctx.fillText(nm.vorname, k.zx, slotY + rA + 6);
+          ctx.font = `800 ${breit ? 14 : 13}px Inter, system-ui, sans-serif`;
+          ctx.fillText(nm.nachname, k.zx, slotY + rA + 22);
+        }
+      });
+    }
+
+    function frame(jetzt) {
+      if (lauf !== trommelLauf) return;
+      const dt = Math.min(0.033, (jetzt - letzteZeit) / 1000);
+      letzteZeit = jetzt;
+      winkel += omega * dt;
+      physik(dt);
+      zeichne(jetzt);
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+
+    // --- Ablauf: je Tisch alle Kugeln gemeinsam ziehen ---
+    const T0 = 2200, TPRO = 2400;
+    const spaeter = (ms, fn) => setTimeout(() => { if (lauf === trommelLauf) fn(); }, ms);
+
+    function fliegeZumSitz(k, a, i) {
+      const sitz = tableCards[a.table - 1].querySelector(`.seat[data-sitz="${i}"]`);
+      const rc = cv.getBoundingClientRect(), f = rc.width / W;
+      const d = 2 * rA * f;
+      const x0 = rc.left + k.zx * f - d / 2, y0 = rc.top + slotY * f - d / 2;
+      const rs = sitz.getBoundingClientRect();
+      const x1 = rs.left + rs.width / 2 - d / 2, y1 = rs.top + rs.height / 2 - d / 2;
+      const el = document.createElement('div');
+      el.className = 'flug-kugel';
+      el.style.width = el.style.height = d + 'px';
+      el.style.fontSize = Math.round(d * 0.42) + 'px';
+      const bild = gesichtVon(k.name);
+      if (bild) {
+        el.style.background = `url("${bild.src}") center / cover`;
+        el.style.border = `${Math.max(3, Math.round(d * 0.08))}px solid ${k.farbe}`;
+      } else {
+        el.style.background = `radial-gradient(circle at 32% 30%, ${farbeMisch(k.farbe, 0.55)}, ${k.farbe} 55%, ${farbeMisch(k.farbe, -0.35)})`;
+        el.textContent = k.txt;
+      }
+      document.body.appendChild(el);
+      k.zustand = 'weg';
+      const ani = el.animate([
+        { transform: `translate(${x0}px, ${y0}px) scale(1)` },
+        { transform: `translate(${(x0 + x1) / 2}px, ${Math.min(y0, y1) - 60}px) scale(1.15)`, offset: 0.45 },
+        { transform: `translate(${x1}px, ${y1}px) scale(0.7)` }
+      ], { duration: 750, easing: 'ease-in-out', fill: 'forwards' });
+      // Abschluss per Timer statt onfinish: läuft auch, wenn der Browser Animationen drosselt
+      let fertig = false;
+      const ankommen = () => {
+        if (fertig) return;
+        fertig = true;
+        el.remove();
+        if (lauf !== trommelLauf && !sitz.isConnected) return;
+        sitz.classList.remove('wartet');
+        sitz.classList.add('angekommen');
+        sitz.querySelector('.s-name').innerHTML = seatNameHtml(k.name);
+        playTick();
+      };
+      ani.onfinish = ankommen;
+      setTimeout(ankommen, 800);
+    }
+
+    assignment.forEach((a, ti) => {
+      const start = T0 + ti * TPRO;
+      spaeter(start, () => {
+        titel = `Tisch ${a.table}`;
+        // Tisch unterhalb des sichtbaren Bereichs ins Bild holen (Trommel bleibt oben stehen)
+        const rc = tableCards[ti].getBoundingClientRect();
+        if (rc.bottom > window.innerHeight) tableCards[ti].scrollIntoView({ behavior: 'smooth', block: 'end' });
+      });
+      a.members.forEach((name, j) => {
+        const k = kugelVon(name);
+        spaeter(start + j * 160, () => {
+          k.x0 = k.x; k.y0 = k.y; k.zx = slotX(j); k.start = performance.now();
+          k.zustand = 'raus';
+          playTick();
+        });
+        spaeter(start + 1500 + j * 120, () => fliegeZumSitz(k, a, j));
+      });
+    });
+
+    spaeter(T0 + assignment.length * TPRO + 200, () => {
+      titel = 'Alle Tische gelost';
+      playWinSound();
+      spawnConfetti();
+      box.classList.add('aus');
+      spaeter(650, () => {
+        trommelLauf++; // Animation beenden
+        box.style.display = 'none';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        tableCards.forEach(c => c.querySelectorAll('.seat.angekommen').forEach(s => s.classList.remove('angekommen')));
+        document.getElementById('btnFinalRow').style.display = 'flex';
+        const btnSave = document.getElementById('btnSave');
+        btnSave.disabled = false;
+        btnSave.textContent = 'Setzliste speichern und zurück';
+        const st = document.getElementById('saveStatus');
+        st.textContent = '';
+        st.className = 'save-status';
+      });
+    });
   }
 
   // --- Alle Rollen gleichzeitig laufen lassen ---
@@ -1164,6 +1598,7 @@
   }
 
   // --- Init ---
+  zeigeDarstellung();
   document.getElementById('namesInput').addEventListener('input', updatePlanPreview);
   // Teilnehmer aus der Spieltag-Seite (index.html) übernehmen, falls vorhanden
   let teilnehmerUebernommen = false;

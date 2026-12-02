@@ -1924,7 +1924,7 @@ function updateRanking() {
         };
     </script>
     <div class="footer">
-    © 2026 by Frank Bertram (V1.30)
+    © 2026 by Frank Bertram (V1.31)
     </div>
 
     <div id="gesamtlisteModal" style="display:none;position:fixed;inset:0;background:white;z-index:2000;overflow:auto;padding:20px;box-sizing:border-box;">
@@ -2012,6 +2012,7 @@ function updateRanking() {
             <h2 style="margin:0;font-size:22px;font-weight:700;text-align:center;letter-spacing:0.3px;">Mitspieler-Verwaltung</h2>
             <div style="justify-self:end;display:flex;align-items:center;gap:8px;">
                 <button data-nur-sinthern onclick="copyPreisskatNames(this)" style="background:#1565c0;color:white;padding:8px 16px;border:none;border-radius:4px;cursor:pointer;font-size:14px;width:auto;margin:0;">Preisskat kopieren</button>
+                <button onclick="mvFotosHochladen()" title="Mehrere Fotos hochladen – Dateiname = Nachname (z. B. fassbender.jpg); nur Spielleiter, wird sofort gespeichert" style="background:#6a1b9a;color:white;padding:8px 16px;border:none;border-radius:4px;cursor:pointer;font-size:14px;width:auto;margin:0;">📷 Fotos</button>
                 <button onclick="saveMitspielerVerw()" style="background:#388e3c;color:white;padding:8px 16px;border:none;border-radius:4px;cursor:pointer;font-size:14px;width:auto;margin:0;">Speichern</button>
                 <button onclick="closeMitspielerVerw()" style="background:#9e9e9e;color:white;padding:8px 16px;border:none;border-radius:4px;cursor:pointer;font-size:14px;width:auto;margin:0;">Schließen</button>
             </div>
@@ -4376,6 +4377,99 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
         // Nur Spielleiter: mitspieler_privat/Liste { Mitspieler: [{ name, email, geburtsdatum }] }
         // (andere Vereine jeweils unter vereine/<id>/…). Ältere öffentliche Listen enthalten E-Mail /
         // Geburtsdatum noch – sie werden als Rückfall gelesen und beim nächsten Speichern entfernt.
+        // ===== Gesichtsbilder (Mitspieler-Verwaltung, Lostrommel in turnier.html) =====
+        // <BEREICH>gesichter/<schlüssel> { name, bild (JPEG-Data-URL 160×160), vereinId, geaendertAm };
+        // Schlüssel aus dem vollen Namen ("Faßbender, Kai" -> "fassbender_kai", gleiche Funktion in turnier.html).
+        // Lesen und Schreiben nur Spielleiter (firestore.rules). Fotos werden sofort gespeichert, nicht erst mit „Speichern“.
+        let gesichter = {};
+        function gesichtSchluessel(name) {
+            return String(name || '').toLowerCase()
+                .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+                .replace(/,/g, '_').replace(/[^a-z0-9_]+/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '');
+        }
+        async function ladeGesichter() {
+            gesichter = {};
+            try {
+                const snap = await getDocs(collection(db, BEREICH + 'gesichter'));
+                snap.forEach(ds => { const x = ds.data(); if (x && x.bild) gesichter[ds.id] = x.bild; });
+            } catch (e) { console.warn('Gesichter nicht lesbar:', e && e.code); }
+        }
+        // Bild -> quadratischer Ausschnitt 160×160 als JPEG. Quadratische Bilder ganz,
+        // Hochformat (Porträt): Kopfbereich oben in der Mitte, Querformat: Mitte.
+        function bildZuGesicht(file) {
+            return new Promise((resolve, reject) => {
+                const url = URL.createObjectURL(file);
+                const img = new Image();
+                img.onload = () => {
+                    const w = img.naturalWidth, h = img.naturalHeight;
+                    let s, cx, cy;
+                    if (Math.abs(w - h) <= w * 0.05) { s = Math.min(w, h); cx = w / 2; cy = h / 2; }
+                    else if (h > w) { s = w * 0.5; cx = w / 2; cy = h * 0.29; }
+                    else { s = h * 0.7; cx = w / 2; cy = h * 0.42; }
+                    const x = Math.max(0, Math.min(w - s, cx - s / 2)), y = Math.max(0, Math.min(h - s, cy - s / 2));
+                    const c = document.createElement('canvas');
+                    c.width = c.height = 160;
+                    const g = c.getContext('2d');
+                    g.imageSmoothingQuality = 'high';
+                    g.drawImage(img, x, y, s, s, 0, 0, 160, 160);
+                    URL.revokeObjectURL(url);
+                    resolve(c.toDataURL('image/jpeg', 0.82));
+                };
+                img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Bild nicht lesbar: ' + file.name)); };
+                img.src = url;
+            });
+        }
+        async function speichereGesicht(name, bild) {
+            const key = gesichtSchluessel(name);
+            await setDoc(doc(db, BEREICH + 'gesichter', key), { name, bild, vereinId: VEREIN_ID, geaendertAm: serverTimestamp() });
+            gesichter[key] = bild;
+        }
+        function waehleBilder(mehrere) {
+            return new Promise(resolve => {
+                const inp = document.createElement('input');
+                inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = !!mehrere;
+                inp.onchange = () => resolve([...(inp.files || [])]);
+                inp.click();
+            });
+        }
+        window.mvFotoWaehlen = async function(i) {
+            const e = mitspielerVerwData[i];
+            if (!e || !e.name.trim()) { alert('Bitte zuerst den Namen eintragen.'); return; }
+            const [file] = await waehleBilder(false);
+            if (!file) return;
+            try {
+                await speichereGesicht(e.name.trim(), await bildZuGesicht(file));
+                renderMitspielerVerw();
+            } catch (err) { alert('Foto nicht gespeichert: ' + (err.message || err)); }
+        };
+        window.mvFotoLoeschen = async function(i) {
+            const e = mitspielerVerwData[i];
+            if (!e || !confirm(`Foto von ${e.name} löschen?`)) return;
+            try {
+                const key = gesichtSchluessel(e.name);
+                await deleteDoc(doc(db, BEREICH + 'gesichter', key));
+                delete gesichter[key];
+                renderMitspielerVerw();
+            } catch (err) { alert('Foto nicht gelöscht: ' + (err.message || err)); }
+        };
+        // Mehrere Fotos auf einmal: Dateiname = Nachname (z. B. fassbender.jpg) oder Nachname_Vorname
+        window.mvFotosHochladen = async function() {
+            if (!mvPrivatLesbar) { alert('Fotos können nur angemeldete Spielleiter hochladen.'); return; }
+            const files = await waehleBilder(true);
+            if (!files.length) return;
+            const ok = [], fehlt = [];
+            for (const f of files) {
+                const basis = gesichtSchluessel(f.name.replace(/\.[^.]+$/, '').replace(/[-\s]+/g, '_'));
+                let treffer = mitspielerVerwData.filter(e => gesichtSchluessel(e.name) === basis);
+                if (!treffer.length) treffer = mitspielerVerwData.filter(e => gesichtSchluessel(e.name).split('_')[0] === basis);
+                if (treffer.length !== 1) { fehlt.push(f.name + (treffer.length > 1 ? ' (mehrdeutig)' : '')); continue; }
+                try { await speichereGesicht(treffer[0].name, await bildZuGesicht(f)); ok.push(treffer[0].name); }
+                catch (err) { fehlt.push(f.name + ' (' + (err.message || err) + ')'); }
+            }
+            renderMitspielerVerw();
+            alert(`${ok.length} Foto(s) gespeichert.` + (fehlt.length ? `\n\nNicht zugeordnet:\n${fehlt.join('\n')}\n\nDateiname = Nachname (z. B. fassbender.jpg) oder Nachname_Vorname.` : ''));
+        };
+
         let mvPrivatLesbar = false;
         async function ladeMitspielerMitPrivat() {
             const [snap, privat] = await Promise.all([
@@ -4525,6 +4619,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                         mitglied: true, preisskat: true, online: false, email: '' }));
                 }
                 mitspielerVerwData.sort((a, b) => a.name.localeCompare(b.name, 'de'));
+                if (mvPrivatLesbar) await ladeGesichter(); else gesichter = {};
                 renderMitspielerVerw();
                 if (!mvPrivatLesbar) {
                     document.getElementById('mitspielerVerwContent').insertAdjacentHTML('afterbegin',
@@ -4555,6 +4650,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             html += '</div></details>';
             html += '<table style="border-collapse:collapse;width:100%;font-size:14px;font-family:Arial,sans-serif;">';
             html += '<thead><tr>';
+            if (mvPrivatLesbar) html += `<th style="${th}text-align:center;width:70px;" title="Foto anklicken = ersetzen; wird sofort gespeichert (Lostrommel der Auslosung)">Foto</th>`;
             html += `<th style="${th}text-align:left;width:220px;">Name</th>`;
             html += `<th style="${th}text-align:left;width:140px;">Eintritt</th>`;
             html += `<th style="${th}text-align:left;width:140px;">Geburtsdatum</th>`;
@@ -4567,6 +4663,12 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             mitspielerVerwData.forEach((e, i) => {
                 const rowBg = i % 2 === 1 ? '#f5f5f5' : 'white';
                 html += `<tr style="background:${rowBg};">`;
+                if (mvPrivatLesbar) {
+                    const bild = gesichter[gesichtSchluessel(e.name)];
+                    html += `<td style="${cell}text-align:center;white-space:nowrap;padding:3px 4px;">` + (bild
+                        ? `<img src="${bild}" alt="" onclick="mvFotoWaehlen(${i})" title="Foto ersetzen" style="width:40px;height:40px;border-radius:50%;object-fit:cover;cursor:pointer;vertical-align:middle;"><button onclick="mvFotoLoeschen(${i})" title="Foto löschen" style="background:none;border:none;color:#999;cursor:pointer;font-size:13px;padding:0 0 0 3px;vertical-align:top;">×</button>`
+                        : `<button onclick="mvFotoWaehlen(${i})" title="Foto hinzufügen" style="width:40px;height:40px;border-radius:50%;border:1px dashed #aaa;background:#fafafa;cursor:pointer;font-size:16px;padding:0;">📷</button>`) + '</td>';
+                }
                 html += `<td style="${cell}"><input type="text" value="${escapeHtmlAttr(e.name)}" oninput="mvSet(${i},'name',this.value)" style="${inputStyle}"></td>`;
                 html += `<td style="${cell}"><input type="date" value="${escapeHtmlAttr(e.eintritt)}" oninput="mvSet(${i},'eintritt',this.value)" style="${inputStyle}"></td>`;
                 html += `<td style="${cell}"><input type="date" value="${escapeHtmlAttr(e.geburtsdatum)}" oninput="mvSet(${i},'geburtsdatum',this.value)" style="${inputStyle}"></td>`;
