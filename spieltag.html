@@ -1924,7 +1924,7 @@ function updateRanking() {
         };
     </script>
     <div class="footer">
-    © 2026 by Frank Bertram (V1.28)
+    © 2026 by Frank Bertram (V1.30)
     </div>
 
     <div id="gesamtlisteModal" style="display:none;position:fixed;inset:0;background:white;z-index:2000;overflow:auto;padding:20px;box-sizing:border-box;">
@@ -3220,6 +3220,11 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             content.innerHTML = html;
         }
 
+        // Monatswertungen gibt es nur Januar–November (der Dezember-Euro geht in den Pott von ST 24)
+        function inMonatswertung(d) {
+            return !!d && !d.extra && d.mm !== '12';
+        }
+
         window.showMonatswertung = async function() {
             const content = document.getElementById('monatswertungContent');
             const select = document.getElementById('monatswertungSelect');
@@ -3229,17 +3234,21 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 const dates = getSpieltagDates();
                 select.innerHTML = '';
                 dates.forEach((d, i) => {
-                    if (d.extra) return; // Zusatztermine gehören nicht in die Monatswertung
+                    if (!inMonatswertung(d)) return; // keine Zusatztermine, kein Dezember
                     const opt = document.createElement('option');
                     opt.value = String(i);
                     opt.textContent = `ST ${i + 1} — ${d.dd}.${d.mm}.${d.yyyy}`;
                     select.appendChild(opt);
                 });
                 let defIdx = pickDefaultSpieltagIndex(dates);
-                if (dates[defIdx] && dates[defIdx].extra) {
-                    // auf regulären Spieltag im selben Monat ausweichen, sonst ersten regulären
-                    const sameMonth = dates.findIndex(d => !d.extra && d.mm === dates[defIdx].mm && d.yyyy === dates[defIdx].yyyy);
-                    defIdx = sameMonth >= 0 ? sameMonth : dates.findIndex(d => !d.extra);
+                const def = dates[defIdx];
+                if (!def || !inMonatswertung(def)) {
+                    // regulärer Spieltag im selben Monat, sonst der letzte davor (Dezember → November),
+                    // sonst der erste der Saison
+                    const sameMonth = def ? dates.findIndex(d => inMonatswertung(d) && d.mm === def.mm && d.yyyy === def.yyyy) : -1;
+                    let davor = -1;
+                    if (def) dates.forEach((d, i) => { if (inMonatswertung(d) && d.iso <= def.iso) davor = i; });
+                    defIdx = sameMonth >= 0 ? sameMonth : (davor >= 0 ? davor : dates.findIndex(inMonatswertung));
                 }
                 select.value = String(defIdx);
                 const { allNames, members, playerData, datesWithData } = await loadAllPlayersAndResults(dates);
@@ -4150,6 +4159,8 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
 
         // ===== Umschläge (C6 quer) für die 3 Besten der Tages-/Monatswertung =====
         // Pott: Spieltag 2 € je Teilnehmer, Monat 1 € je Teilnehmer der Spieltage des Monats.
+        // Ausnahme 24. (letzter regulärer) Spieltag: 3 € je Teilnehmer, weil es keine
+        // Monatswertung Dezember gibt – der Monats-Euro geht in den Tagespott.
         // Verteilung 3/6, 2/6, 1/6 auf 0,50 € gerundet (Rundungsrest an Platz 1).
         // Bei Gleichstand teilen sich die Betroffenen ihre Anteile.
         // Sonderpreisskat (Frühjahr/Sommer/Herbst): 9 € Einsatz je Teilnehmer, Auszahlung laut
@@ -4275,7 +4286,8 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                     umschlagTop(players, 'sum', anteile.length), teilnehmer * SONDERPREISSKAT_EINSATZ, anteile);
                 return;
             }
-            druckeUmschlaege(titel, umschlagTop(players, 'sum'), teilnehmer * 2);
+            const proSpieler = (!date.extra && stNumber === 24) ? 3 : 2; // ST 24: keine Monatswertung Dezember
+            druckeUmschlaege(titel, umschlagTop(players, 'sum'), teilnehmer * proSpieler);
         };
 
         window.druckeMonatsUmschlaege = function() {
@@ -4785,22 +4797,26 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             const selDate = spieltagIdx >= 0 ? allDates[spieltagIdx] : null;
             const isExtra = !!(selDate && selDate.extra);
             const spieltagNr = (spieltagIdx >= 0 && !isExtra) ? (spieltagIdx + 1) : null;
+            const mitMonatswertung = mm !== '12'; // keine Monatswertung im Dezember
 
             try {
-                showEmailProgress('Erstelle Jahreswertung (1/3) …');
+                const nPdf = mitMonatswertung ? 3 : 2;
+                showEmailProgress(`Erstelle Jahreswertung (1/${nPdf}) …`);
                 await window.showGesamtliste();
                 await window.exportGesamtlistePdf();
                 window.closeGesamtliste();
 
-                showEmailProgress('Erstelle Spieltagwertung (2/3) …');
+                showEmailProgress(`Erstelle Spieltagwertung (2/${nPdf}) …`);
                 await window.showTageswertung();
                 await window.exportTageswertungPdf();
                 window.closeTageswertung();
 
-                showEmailProgress('Erstelle Monatswertung (3/3) …');
-                await window.showMonatswertung();
-                await window.exportMonatswertungPdf();
-                window.closeMonatswertung();
+                if (mitMonatswertung) {
+                    showEmailProgress('Erstelle Monatswertung (3/3) …');
+                    await window.showMonatswertung();
+                    await window.exportMonatswertungPdf();
+                    window.closeMonatswertung();
+                }
             } catch (err) {
                 hideEmailProgress();
                 alert('Fehler beim PDF-Erstellen: ' + (err.message || err));
@@ -4829,7 +4845,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 isExtra
                     ? `  • Tagessieger ${selDate.name} - ${spieltagDe}.pdf`
                     : `  • Tagessieger ${stNrPad}. Spieltag - ${spieltagDe}.pdf`,
-                `  • Monatssieger ${monatName}.pdf`
+                ...(mitMonatswertung ? [`  • Monatssieger ${monatName}.pdf`] : [])
             ].join('\n');
 
             const params = [];
