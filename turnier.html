@@ -715,13 +715,9 @@
     try {
       const v = window.TURNIER_VEREIN;
       const snap = await getDocs(collection(db, (v ? `vereine/${v.id}/` : "") + "gesichter"));
-      snap.forEach(ds => {
-        const x = ds.data();
-        if (!x || !x.bild) return;
-        const img = new Image();
-        img.onload = () => { window.TURNIER_GESICHTER[ds.id] = img; };
-        img.src = x.bild;
-      });
+      const neu = {};
+      snap.forEach(ds => { const x = ds.data(); if (x && x.bild) neu[ds.id] = x.bild; });
+      window.gesichterUebernehmen(neu, true); // ersetzt die lokale Kopie (auch gelöschte Fotos)
     } catch (e) { console.warn("Gesichter nicht lesbar:", e && e.code); }
   }
 
@@ -1114,6 +1110,27 @@
       .replace(/,/g, '_').replace(/[^a-z0-9_]+/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '');
   }
   function gesichtVon(name) { return window.TURNIER_GESICHTER[gesichtSchluessel(name)] || null; }
+
+  // Fotos zuerst aus dem lokalen Speicher (von der Spieltag-Seite / letzten Auslosung gemerkt),
+  // nach der Anmeldung mit Firestore abgeglichen. Schlüssel skat_gesichter_<verein>.
+  const GESICHTER_LOKAL = 'skat_gesichter_' + (window.TURNIER_VEREIN ? window.TURNIER_VEREIN.id : 'sinthern');
+  window.gesichterUebernehmen = function(daten, merken) {
+    const alt = window.TURNIER_GESICHTER;
+    Object.keys(alt).forEach(k => { if (!daten[k]) delete alt[k]; });
+    Object.keys(daten).forEach(k => {
+      if (alt[k] && alt[k].src === daten[k]) return;
+      const img = new Image();
+      img.onload = () => { alt[k] = img; };
+      img.src = daten[k];
+    });
+    if (merken) {
+      try { localStorage.setItem(GESICHTER_LOKAL, JSON.stringify(daten)); } catch (e) {}
+    }
+  };
+  try {
+    const lokal = JSON.parse(localStorage.getItem(GESICHTER_LOKAL) || 'null');
+    if (lokal && typeof lokal === 'object') window.gesichterUebernehmen(lokal, false);
+  } catch (e) {}
 
   function initialen(full) {
     const n = splitName(full);

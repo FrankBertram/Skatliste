@@ -4421,11 +4421,18 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 .replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
                 .replace(/,/g, '_').replace(/[^a-z0-9_]+/g, '').replace(/_+/g, '_').replace(/^_|_$/g, '');
         }
+        // Kopie im lokalen Speicher dieses Geräts (Schlüssel skat_gesichter_<verein>), damit die
+        // Auslosung (turnier.html) die Fotos sofort hat, ohne erst auf Anmeldung und Firestore zu warten.
+        function gesichterLokalMerken() {
+            try { localStorage.setItem('skat_gesichter_' + VEREIN_ID, JSON.stringify(gesichter)); }
+            catch (e) { console.warn('Gesichter nicht lokal gespeichert:', e && e.name); }
+        }
         async function ladeGesichter() {
             gesichter = {};
             try {
                 const snap = await getDocs(collection(db, BEREICH + 'gesichter'));
                 snap.forEach(ds => { const x = ds.data(); if (x && x.bild) gesichter[ds.id] = x.bild; });
+                gesichterLokalMerken();
             } catch (e) { console.warn('Gesichter nicht lesbar:', e && e.code); }
         }
         // Bild-Datei laden (Image-Element)
@@ -4465,6 +4472,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             const key = gesichtSchluessel(name);
             await setDoc(doc(db, BEREICH + 'gesichter', key), { name, bild, vereinId: VEREIN_ID, geaendertAm: serverTimestamp() });
             gesichter[key] = bild;
+            gesichterLokalMerken();
         }
         function waehleBilder(mehrere) {
             return new Promise(resolve => {
@@ -4526,6 +4534,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                     try {
                         await deleteDoc(doc(db, BEREICH + 'gesichter', key));
                         delete gesichter[key];
+                        gesichterLokalMerken();
                         renderMitspielerVerw();
                         zeigeAnsicht();
                     } catch (err) { alert('Foto nicht gelöscht: ' + (err.message || err)); }
@@ -4650,6 +4659,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 const key = gesichtSchluessel(e.name);
                 await deleteDoc(doc(db, BEREICH + 'gesichter', key));
                 delete gesichter[key];
+                gesichterLokalMerken();
                 renderMitspielerVerw();
             } catch (err) { alert('Foto nicht gelöscht: ' + (err.message || err)); }
         };
