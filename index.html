@@ -2,6 +2,18 @@
 <html lang="de">
 <head>
   <meta charset="UTF-8" />
+  <script>
+    // Landingpage: Nur der nackte Ordner-/Domainaufruf (z. B. https://skatlisten.de/) ohne Parameter
+    // zeigt willkommen.html. index.html, ?club=…, #…, ?wiederherstellen=… und die
+    // Homescreen-App (standalone) öffnen weiterhin direkt die Skatliste.
+    (function () {
+      var l = location;
+      var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone;
+      if (/\/$/.test(l.pathname) && !l.search && !l.hash && !standalone && l.protocol !== 'file:') {
+        l.replace('willkommen.html');
+      }
+    })();
+  </script>
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">

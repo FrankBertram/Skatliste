@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>skatlisten.de – Die digitale Skatliste für Ihren Skatverein</title>
+  <meta name="description" content="Digitale Spielliste für Skatvereine: Spiele am Tablet eintragen, die Liste rechnet Spielwerte, Punkte und Abreizgeld automatisch. Läuft auf Tablet, Handy und PC – ohne Installation.">
+  <meta property="og:title" content="skatlisten.de – Die digitale Skatliste für Ihren Skatverein">
+  <meta property="og:description" content="Spiele am Tablet eintragen – die Liste rechnet Spielwerte, Punkte und Abreizgeld automatisch.">
+  <meta property="og:image" content="landing/beispielliste.png">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="Skat.png">
+  <link rel="apple-touch-icon" href="Skat.png">
+  <style>
+    /* Landingpage für skatlisten.de – bewusst ohne externe Schriften/Skripte (Datenschutz, schnell) */
+    :root {
+      --gruen: #0f5a3a;        /* Spieltisch-Filz */
+      --gruen-dunkel: #0a3f29;
+      --rot: #d32f2f;
+      --blau: #1976d2;
+      --text: #1f2933;
+      --grau: #5f6b76;
+      --hell: #f4f6f5;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; color: var(--text); background: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 17px; line-height: 1.55;
+    }
+    img { max-width: 100%; height: auto; display: block; }
+    a { color: var(--blau); }
+    .inhalt { max-width: 1100px; margin: 0 auto; padding: 0 22px; }
+
+    /* Kopfleiste */
+    .kopf {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(255,255,255,0.94); backdrop-filter: blur(6px);
+      border-bottom: 1px solid #e3e7e5;
+    }
+    .kopf .inhalt { display: flex; align-items: center; justify-content: space-between; height: 62px; gap: 12px; }
+    .marke { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text); font-weight: 800; font-size: 20px; }
+    .marke img { width: 38px; height: 38px; }
+    .marke span b { color: var(--gruen); }
+    .kopf nav { display: flex; gap: 18px; align-items: center; }
+    .kopf nav a { text-decoration: none; color: var(--text); font-size: 15px; font-weight: 600; }
+    .kopf nav a:hover { color: var(--gruen); }
+    @media (max-width: 860px) { .kopf nav a.nur-breit { display: none; } }
+    .hero .inhalt > *, .zweispaltig > * { min-width: 0; }
+
+    /* Knöpfe */
+    .knopf {
+      display: inline-block; padding: 13px 24px; border-radius: 10px;
+      font-weight: 700; font-size: 17px; text-decoration: none; text-align: center;
+      transition: transform .1s, box-shadow .2s;
+    }
+    .knopf:active { transform: scale(0.98); }
+    .knopf-gelb { background: #ffc947; color: #3b2a00; box-shadow: 0 6px 18px rgba(0,0,0,0.25); }
+    .knopf-gelb:hover { background: #ffd56e; }
+    .knopf-hell { background: rgba(255,255,255,0.12); color: #fff; border: 2px solid rgba(255,255,255,0.55); }
+    .knopf-hell:hover { background: rgba(255,255,255,0.22); }
+    .knopf-gruen { background: var(--gruen); color: #fff; box-shadow: 0 4px 14px rgba(15,90,58,0.3); }
+    .knopf-gruen:hover { background: #137049; }
+    .kopf .knopf { padding: 8px 16px; font-size: 15px; }
+    .kopf nav a.knopf, .kopf nav a.knopf:hover { color: #fff; }
+
+    /* Hero */
+    .hero {
+      color: #fff; overflow: hidden; position: relative;
+      background:
+        radial-gradient(ellipse at 70% 20%, rgba(255,255,255,0.10), transparent 60%),
+        linear-gradient(160deg, var(--gruen) 0%, var(--gruen-dunkel) 100%);
+    }
+    .hero::before {   /* dezente Kartenfarben im Hintergrund */
+      content: "♣ ♠ ♥ ♦"; position: absolute; right: -40px; top: -30px;
+      font-size: 220px; letter-spacing: 20px; opacity: 0.05; white-space: nowrap; pointer-events: none;
+    }
+    .hero .inhalt { display: grid; grid-template-columns: 1fr 1.15fr; gap: 40px; align-items: center; padding-top: 56px; padding-bottom: 64px; }
+    .hero h1 { font-size: 44px; line-height: 1.12; margin: 0 0 18px; letter-spacing: -0.5px; }
+    .hero h1 em { font-style: normal; color: #ffc947; }
+    .hero p.lead { font-size: 19px; color: rgba(255,255,255,0.88); margin: 0 0 28px; }
+    .hero .knoepfe { display: flex; gap: 14px; flex-wrap: wrap; }
+    .hero .punkte { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 30px; font-size: 15px; color: rgba(255,255,255,0.85); }
+    .hero .punkte span::before { content: "✓ "; color: #ffc947; font-weight: 800; }
+
+    /* Tablet-Rahmen um den Screenshot */
+    .tablet {
+      background: #1d2327; border-radius: 26px; padding: 16px;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.45), inset 0 0 0 2px #3a434a;
+      transform: rotate(-1.2deg);
+    }
+    .tablet img { border-radius: 10px; background: #fff; }
+    @media (max-width: 900px) {
+      .hero .inhalt { grid-template-columns: 1fr; padding-top: 40px; }
+      .hero h1 { font-size: 34px; }
+      .tablet { transform: none; padding: 10px; border-radius: 18px; }
+    }
+
+    /* Abschnitte */
+    section { padding: 72px 0; }
+    section.grau { background: var(--hell); }
+    .titel { text-align: center; max-width: 760px; margin: 0 auto 44px; }
+    .titel h2 { font-size: 33px; line-height: 1.2; margin: 0 0 12px; }
+    .titel p { color: var(--grau); margin: 0; font-size: 18px; }
+    .kicker { display: inline-block; font-size: 13px; font-weight: 800; letter-spacing: 1.5px; text-transform: uppercase; color: var(--gruen); margin-bottom: 8px; }
+
+    .raster { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; }
+    @media (max-width: 900px) { .raster { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px) { .raster { grid-template-columns: 1fr; } }
+    .karte {
+      background: #fff; border-radius: 16px; padding: 26px 24px;
+      border: 1px solid #e3e7e5; box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    }
+    .karte .symbol {
+      width: 50px; height: 50px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 26px; background: #e6f2ec; margin-bottom: 14px;
+    }
+    .karte h3 { margin: 0 0 8px; font-size: 19px; }
+    .karte p { margin: 0; color: var(--grau); font-size: 16px; }
+
+    /* Zwei Spalten mit Bild */
+    .zweispaltig { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; }
+    .zweispaltig + .zweispaltig { margin-top: 72px; }
+    .zweispaltig.umgekehrt > :first-child { order: 2; }
+    @media (max-width: 860px) {
+      .zweispaltig { grid-template-columns: 1fr; gap: 26px; }
+      .zweispaltig.umgekehrt > :first-child { order: 0; }
+    }
+    .zweispaltig h3 { font-size: 27px; margin: 0 0 14px; line-height: 1.25; }
+    .zweispaltig p { color: var(--grau); margin: 0 0 14px; }
+    .bild {
+      border-radius: 14px; overflow: hidden; background: #fff;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.14); border: 1px solid #e3e7e5;
+    }
+    ul.haken { list-style: none; padding: 0; margin: 0; }
+    ul.haken li { padding-left: 30px; position: relative; margin: 8px 0; }
+    ul.haken li::before {
+      content: "✓"; position: absolute; left: 0; top: 1px; width: 21px; height: 21px; border-radius: 50%;
+      background: var(--gruen); color: #fff; font-size: 13px; font-weight: 800; display: grid; place-items: center;
+    }
+
+    /* Ablauf */
+    .schritte { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; counter-reset: schritt; }
+    @media (max-width: 900px) { .schritte { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .schritte { grid-template-columns: 1fr; } }
+    .schritt { background: #fff; border-radius: 16px; padding: 24px 22px; border: 1px solid #e3e7e5; position: relative; }
+    .schritt::before {
+      counter-increment: schritt; content: counter(schritt);
+      display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+      background: #ffc947; color: #3b2a00; font-weight: 800; font-size: 19px; margin-bottom: 12px;
+    }
+    .schritt h3 { margin: 0 0 6px; font-size: 18px; }
+    .schritt p { margin: 0; color: var(--grau); font-size: 15.5px; }
+
+    /* Geräte */
+    .geraete { display: flex; justify-content: center; gap: 46px; flex-wrap: wrap; margin-top: 8px; }
+    .geraet { text-align: center; }
+    .geraet .icon { font-size: 52px; line-height: 1; }
+    .geraet b { display: block; margin-top: 8px; }
+    .geraet small { color: var(--grau); font-size: 14px; }
+
+    /* Vereine */
+    .vereine { display: flex; justify-content: center; gap: 26px; flex-wrap: wrap; }
+    .verein {
+      width: 230px; background: #fff; border-radius: 16px; padding: 24px 18px; text-align: center;
+      border: 1px solid #e3e7e5; text-decoration: none; color: var(--text);
+      transition: transform .15s, box-shadow .2s;
+    }
+    .verein:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0,0,0,0.1); }
+    .verein img { width: 96px; height: 96px; object-fit: contain; margin: 0 auto 12px; }
+    .verein b { display: block; font-size: 16px; }
+    .verein small { color: var(--grau); font-size: 14px; }
+
+    /* Aufruf */
+    .aufruf {
+      background: linear-gradient(160deg, var(--gruen) 0%, var(--gruen-dunkel) 100%);
+      color: #fff; text-align: center; border-radius: 22px; padding: 52px 28px;
+    }
+    .aufruf h2 { font-size: 32px; margin: 0 0 12px; }
+    .aufruf p { color: rgba(255,255,255,0.88); margin: 0 auto 26px; max-width: 640px; }
+    .aufruf p.klein { font-size: 14px; color: rgba(255,255,255,0.7); margin-top: -12px; }
+    .aufruf .knoepfe { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+
+    footer { padding: 34px 0 40px; color: var(--grau); font-size: 14px; text-align: center; }
+    footer a { color: var(--grau); margin: 0 8px; }
+  </style>
+</head>
+<body>
+
+<header class="kopf">
+  <div class="inhalt">
+    <a class="marke" href="#top"><img src="Skat.png" alt=""><span>skat<b>listen</b>.de</span></a>
+    <nav>
+      <a class="nur-breit" href="#funktionen">Funktionen</a>
+      <a class="nur-breit" href="#ablauf">Ablauf</a>
+      <a class="nur-breit" href="#vereine">Vereine</a>
+      <a class="knopf knopf-gruen" href="#kontakt">Kontakt</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+
+  <!-- ── Hero ─────────────────────────────────────────── -->
+  <div class="hero">
+    <div class="inhalt">
+      <div>
+        <h1>Die digitale Skatliste für Ihren <em>Skatverein</em></h1>
+        <p class="lead">Schluss mit Zettel, Kugelschreiber und Kopfrechnen: Die Spiele werden am Tablet eingetragen –
+          Spielwert, Punkte, Platzierung und Abreizgeld rechnet die Liste automatisch nach der Skatordnung.</p>
+        <div class="knoepfe">
+          <a class="knopf knopf-gelb" href="#beispiel">Beispiel ansehen</a>
+          <a class="knopf knopf-hell" href="#kontakt">Für Ihren Verein anfragen</a>
+        </div>
+        <div class="punkte">
+          <span>Tablet, Handy &amp; PC</span>
+          <span>Ohne Installation</span>
+          <span>3er- und 4er-Tische</span>
+        </div>
+      </div>
+      <div class="tablet">
+        <img src="landing/beispielliste.png" width="1848" height="1600"
+             alt="Beispiel einer ausgefüllten Skatliste mit vier Spielern auf dem Tablet">
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Funktionen ───────────────────────────────────── -->
+  <section id="funktionen">
+    <div class="inhalt">
+      <div class="titel">
+        <div class="kicker">Funktionen</div>
+        <h2>Alles, was ein Spielabend braucht</h2>
+        <p>Entwickelt im Vereinsbetrieb – aus der Praxis für die Praxis.</p>
+      </div>
+      <div class="raster">
+        <div class="karte">
+          <div class="symbol">📱</div>
+          <h3>Geräteübergreifend</h3>
+          <p>Läuft im Browser auf Tablet, Handy und PC – iPad, Android oder Windows. Als Symbol auf dem Startbildschirm wirkt sie wie eine App.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">🧮</div>
+          <h3>Rechnet automatisch</h3>
+          <p>Grundwert, Spitzen, Hand, Schneider, Schwarz und Ouvert – verlorene Spiele zählen doppelt. Dazu die Zuschläge für gewonnene und verlorene Spiele.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">✅</div>
+          <h3>Prüft die Eingaben</h3>
+          <p>Unmögliche Kombinationen (z.&nbsp;B. Schwarz angesagt ohne Hand) werden abgelehnt, Vorstufen automatisch gesetzt. Jedes Spiel lässt sich nachträglich korrigieren.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">💶</div>
+          <h3>Abrechnung inklusive</h3>
+          <p>Startgeld, Abreizgeld für verlorene und eingepasste Spiele – nach der Staffel Ihres Vereins. Die Kasse steht am Ende jeder Liste.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">☁️</div>
+          <h3>Sicher gespeichert</h3>
+          <p>Die Liste bleibt auf dem Gerät erhalten, auch wenn der Akku leer ist. Am Ende der Serie wird sie in die Cloud gespeichert – nur mit dem Code des Abends.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">🏆</div>
+          <h3>Ranglisten &amp; Spieltage</h3>
+          <p>Gesamtwertung, Spieltage und Monatswertung entstehen aus den gespeicherten Listen – auf Wunsch öffentlich zum Nachschauen für alle Mitglieder.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">🎱</div>
+          <h3>Auslosung mit Lostrommel</h3>
+          <p>Die Tische werden per animierter Lostrommel ausgelost oder nach Setzliste vergeben – die Tablets übernehmen die Spieler automatisch.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">📄</div>
+          <h3>PDF für Aushang &amp; Archiv</h3>
+          <p>Jede Liste lässt sich als PDF ausgeben – zum Ausdrucken, Archivieren oder Verschicken per E-Mail.</p>
+        </div>
+        <div class="karte">
+          <div class="symbol">🛡️</div>
+          <h3>Eigener Vereinsbereich</h3>
+          <p>Jeder Verein erhält eigenes Logo, eigene Mitgliederliste und eigene Regeln. Die Daten der Vereine sind voneinander getrennt.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Beispiel / Screenshots ───────────────────────── -->
+  <section id="beispiel" class="grau">
+    <div class="inhalt">
+      <div class="titel">
+        <div class="kicker">So sieht es aus</div>
+        <h2>Ein Spiel eintragen dauert nur Sekunden</h2>
+        <p>Große Knöpfe, klare Farben – gemacht für den Spieltisch, auch für Mitspieler, die sonst wenig mit Technik am Hut haben.</p>
+      </div>
+
+      <div class="zweispaltig">
+        <div class="bild"><img src="landing/eingabe.png" width="1206" height="1136" loading="lazy"
+             alt="Eingabedialog: Spieler, Spielart, Spitzen und Gewinnstufen auswählen"></div>
+        <div>
+          <h3>Antippen statt ausrechnen</h3>
+          <p>Wer hat gespielt, was wurde gespielt, mit oder ohne wie viele – dann „Gewonnen“ oder „Verloren“. Fertig.</p>
+          <ul class="haken">
+            <li>Geber und Positionen (Vorhand, Mittelhand, Hinterhand) werden mitgeführt</li>
+            <li>Nach jedem Spiel erscheint das Ergebnis groß zur Kontrolle</li>
+            <li>Eingepasste Spiele mit einem Tipp</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="zweispaltig umgekehrt">
+        <div class="bild"><img src="landing/abrechnung.png" width="1618" height="480" loading="lazy"
+             alt="Abrechnung am Ende der Liste mit Gesamtpunkten, Startgeld und Abreizgeld"></div>
+        <div>
+          <h3>Am Ende steht alles fest</h3>
+          <p>Gesamtpunkte, Zuschläge und das Geld für die Kasse – ohne Nachrechnen und ohne Diskussion.</p>
+          <ul class="haken">
+            <li>Platzierung am Tisch läuft während des Spiels mit</li>
+            <li>Serien mit 36 oder 48 Spielen</li>
+            <li>Abreizgeld nach Ihrer Vereinsstaffel</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Ablauf ───────────────────────────────────────── -->
+  <section id="ablauf">
+    <div class="inhalt">
+      <div class="titel">
+        <div class="kicker">Ablauf</div>
+        <h2>Ein Spielabend mit skatlisten.de</h2>
+      </div>
+      <div class="schritte">
+        <div class="schritt">
+          <h3>Abend freigeben</h3>
+          <p>Der Spielleiter gibt den Abend frei und erhält einen vierstelligen Code.</p>
+        </div>
+        <div class="schritt">
+          <h3>Tische auslosen</h3>
+          <p>Per Lostrommel oder Setzliste – jedes Tablet kennt danach seine Spieler.</p>
+        </div>
+        <div class="schritt">
+          <h3>Spielen &amp; eintragen</h3>
+          <p>Der Listenführer trägt jedes Spiel ein, die Liste rechnet mit.</p>
+        </div>
+        <div class="schritt">
+          <h3>Speichern &amp; auswerten</h3>
+          <p>Serie speichern – Ergebnis und Ranglisten stehen sofort bereit.</p>
+        </div>
+      </div>
+
+      <div class="titel" style="margin-top:64px; margin-bottom:26px;">
+        <h2 style="font-size:26px;">Läuft auf den Geräten, die Sie schon haben</h2>
+      </div>
+      <div class="geraete">
+        <div class="geraet"><div class="icon">📱</div><b>Handy</b><small>iPhone &amp; Android</small></div>
+        <div class="geraet"><div class="icon">💻</div><b>Tablet</b><small>iPad &amp; Android-Tablet</small></div>
+        <div class="geraet"><div class="icon">🖥️</div><b>PC &amp; Laptop</b><small>Windows, Mac, Linux</small></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Vereine ──────────────────────────────────────── -->
+  <section id="vereine" class="grau">
+    <div class="inhalt">
+      <div class="titel">
+        <div class="kicker">Im Einsatz</div>
+        <h2>Diese Vereine spielen schon digital</h2>
+      </div>
+      <div class="vereine">
+        <a class="verein" href="sinthern.html">
+          <img src="Skat.png" alt="Logo 1. Sintherner Skatclub" loading="lazy">
+          <b>1. Sintherner Skatclub 1992 e.V.</b>
+          <small>Pulheim-Sinthern</small>
+        </a>
+        <a class="verein" href="garching.html">
+          <img src="logo_garching.jpg" alt="Logo Skatfreunde Garching" loading="lazy">
+          <b>Skatfreunde Garching</b>
+          <small>Garching</small>
+        </a>
+        <a class="verein" href="devierboore.html">
+          <img src="devierboore.png" alt="Logo de vier Boore" loading="lazy">
+          <b>de vier Boore</b>
+          <small>Skatrunde</small>
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- ── Kontakt ──────────────────────────────────────── -->
+  <section id="kontakt">
+    <div class="inhalt">
+      <div class="aufruf">
+        <h2>Auch für Ihren Verein?</h2>
+        <p>Wenn Ihr Verein die Skatliste nutzen möchte, richte ich sie gern mit Ihrem Logo, Ihren Mitgliedern
+          und Ihren Regeln für Startgeld und Abreizgeld ein. Schreiben Sie mir – die Bedingungen für Ihren
+          Verein besprechen wir persönlich.</p>
+        <p class="klein">Für die Mitgliederdaten schließen wir eine Vereinbarung zur Auftragsverarbeitung nach DSGVO.
+          Ein Anspruch auf Verfügbarkeit oder Weiterentwicklung besteht nicht.</p>
+        <div class="knoepfe">
+          <a class="knopf knopf-gelb" id="kontakt-mail" href="mailto:skatlisten@gmail.com?subject=skatlisten.de%20f%C3%BCr%20unseren%20Verein">✉️ E-Mail schreiben</a>
+          <a class="knopf knopf-hell" href="index.html">Zur Skatliste</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="inhalt">
+    © 2026 skatlisten.de
+    <a href="impressum.html">Impressum</a>
+    <a href="datenschutz.html">Datenschutz</a>
+  </div>
+</footer>
+
+</body>
+</html>

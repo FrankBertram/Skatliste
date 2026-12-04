@@ -8,7 +8,6 @@
 <link rel="shortcut icon" type="image/jpeg" href="tombola.jpg">
 <link rel="apple-touch-icon" href="tombola.jpg">
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -35,7 +34,7 @@
   html, body { min-height: 100%; }
 
   body {
-    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
     background: var(--bg);
     color: var(--text);
     display: flex;
@@ -1315,7 +1314,7 @@
       ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
       ctx.fillStyle = grad; ctx.fill();
       ctx.fillStyle = '#fff';
-      ctx.font = `800 ${Math.round(rad * 0.85)}px Inter, system-ui, sans-serif`;
+      ctx.font = `800 ${Math.round(rad * 0.85)}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.shadowColor = 'rgba(0,0,0,0.45)'; ctx.shadowBlur = 2; ctx.shadowOffsetY = 1;
       ctx.fillText(k.txt, x, y + rad * 0.05);
@@ -1368,7 +1367,7 @@
       if (ctx.roundRect) ctx.roundRect(ablage.x, ablage.y, ablage.w, ablage.h, 14); else ctx.rect(ablage.x, ablage.y, ablage.w, ablage.h);
       ctx.fill(); ctx.stroke();
       ctx.fillStyle = FARBE.titel; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-      ctx.font = `800 ${breit ? 20 : 17}px Inter, system-ui, sans-serif`;
+      ctx.font = `800 ${breit ? 20 : 17}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
       ctx.fillText(titel, ablage.x + ablage.w / 2, ablage.y - 10);
       // Kugeln auf dem Weg in die Ablage und in der Ablage (mit Namen)
       kugeln.forEach(k => {
@@ -1383,9 +1382,9 @@
           zeichneKugel(k.zx, slotY, rA, k);
           const nm = splitName(k.name);
           ctx.fillStyle = '#1f2937'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-          ctx.font = `700 ${breit ? 13 : 12}px Inter, system-ui, sans-serif`;
+          ctx.font = `700 ${breit ? 13 : 12}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
           ctx.fillText(nm.vorname, k.zx, slotY + rA + 6);
-          ctx.font = `800 ${breit ? 14 : 13}px Inter, system-ui, sans-serif`;
+          ctx.font = `800 ${breit ? 14 : 13}px system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif`;
           ctx.fillText(nm.nachname, k.zx, slotY + rA + 22);
         }
       });
