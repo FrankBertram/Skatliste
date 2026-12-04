@@ -9,7 +9,12 @@
   <style>
     body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
            color: #1f2933; background: #f4f6f5; font-size: 17px; line-height: 1.6; }
-    .kopf { background: #0f5a3a; padding: 14px 22px; }
+    .kopf { background: #0f5a3a; padding: 14px 22px; position: sticky; top: 0; z-index: 10;
+            display: flex; align-items: center; justify-content: space-between; gap: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
+    .kopf .zurueck { font-size: 16px; font-weight: 700; background: #fff; color: #0f5a3a;
+            border: 1px solid #fff; border-radius: 999px; padding: 7px 16px; gap: 6px; }
+    .kopf .zurueck:hover { background: #e6f2ec; }
     .kopf a { color: #fff; text-decoration: none; font-weight: 800; font-size: 19px; display: inline-flex; align-items: center; gap: 10px; }
     .kopf img { width: 32px; height: 32px; }
     main { max-width: 760px; margin: 30px auto; background: #fff; border-radius: 16px; padding: 30px 32px;
@@ -28,7 +33,22 @@
   </style>
 </head>
 <body>
-<div class="kopf"><a href="willkommen.html"><img src="Skat.png" alt="">skatlisten.de</a></div>
+<div class="kopf">
+  <a href="willkommen.html"><img src="Skat.png" alt="">skatlisten.de</a>
+  <a class="zurueck" href="willkommen.html" onclick="return zurueck()">⇐ Zurück</a>
+</div>
+<script>
+  // Zurück zur vorherigen Seite, wenn sie von skatlisten.de kam; sonst zur Startseite
+  function zurueck() {
+    try {
+      if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) {
+        history.back();
+        return false;
+      }
+    } catch (e) {}
+    return true;
+  }
+</script>
 
 <main>
   <h1>Datenschutzerklärung</h1>
