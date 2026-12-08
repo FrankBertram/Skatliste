@@ -5782,7 +5782,14 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
   #jahresEhrungModal .jse-haelften { flex:1; display:flex; min-height:0; }
   #jahresEhrungModal .jse-haelfte { flex:1 1 50%; display:flex; flex-direction:column; min-width:0; min-height:0; padding:6px 2vw 14px; }
   #jahresEhrungModal .jse-haelfte + .jse-haelfte { border-left:3px solid rgba(242,194,48,.55); }
-  #jahresEhrungModal h2 { margin:4px 0 8px; text-align:center; font-size:clamp(20px,2.4vw,32px); color:#f2c230; letter-spacing:.5px; }
+  #jahresEhrungModal .jse-haelfte-club { flex:2 1 0; }
+  #jahresEhrungModal .jse-haelfte-online { flex:1 1 0; }
+  #jahresEhrungModal .jse-online .jse-liste { columns:1; }
+  #jahresEhrungModal .jse-haelfte-online h2 { font-size:clamp(16px,1.8vw,28px); white-space:nowrap; }
+  #jahresEhrungModal .jse-online .jse-einzeln .jse-podest-platz { flex-basis:80%; }
+  #jahresEhrungModal .jse-club .jse-liste { columns:3; }
+  #jahresEhrungModal h2 { margin:4px 0 8px; text-align:center; font-size:clamp(20px,2.4vw,32px); color:#f2c230; letter-spacing:.5px;
+    height:clamp(28px,3.2vw,44px); display:flex; align-items:center; justify-content:center; } /* gleiche Höhe links und rechts, damit Podeste auf einer Linie stehen */
   #jahresEhrungModal .jse-inhalt { flex:1; overflow:auto; min-height:0; }
   #jahresEhrungModal .jse-podest { display:flex; justify-content:center; align-items:flex-end; gap:1.2vw; }
   #jahresEhrungModal .jse-podest-platz { flex:0 1 31%; display:flex; flex-direction:column; align-items:center; text-align:center; animation: jseEin .7s ease both; }
@@ -5811,8 +5818,8 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
 </style>
 <div class="jse-kopf"></div>
 <div class="jse-haelften">
-  <section class="jse-haelfte"><h2 class="jse-titel-club"></h2><div class="jse-inhalt jse-club"></div></section>
-  <section class="jse-haelfte"><h2 class="jse-titel-online"></h2><div class="jse-inhalt jse-online"></div></section>
+  <section class="jse-haelfte jse-haelfte-club"><h2 class="jse-titel-club"></h2><div class="jse-inhalt jse-club"></div></section>
+  <section class="jse-haelfte jse-haelfte-online"><h2 class="jse-titel-online"></h2><div class="jse-inhalt jse-online"></div></section>
 </div>`;
                 document.body.appendChild(box);
             }
