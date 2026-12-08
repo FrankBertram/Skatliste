@@ -3692,8 +3692,8 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
         // Sinthern mit 750 bei Abwesenheit (ab Eintritt) und Streichergebnissen (beste 18),
         // andere Vereine Summe aller Spieltage. Spieler ohne Ergebnis kommen ans Ende.
         let setzJahr = null; // { datum, serie, reihenfolge, punkte, tische, wahl }
-        async function berechneJahresstand(datum) {
-            const jahr = parseInt(datum.slice(0, 4), 10);
+        // jahr optional (Jahres-Siegerehrung: ganze Saison, Stichtag 01.01. des Folgejahres)
+        async function berechneJahresstand(datum, jahr = parseInt(datum.slice(0, 4), 10)) {
             const extern = VEREIN.extern;
             const WR = extern ? (VEREIN.wertung || null) : null;
             const termine = new Set(saisonTermine(jahr).map(d => d.iso).filter(iso => iso < datum));
@@ -3749,9 +3749,9 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 }
                 return { total, tage: echte.sort((a, b) => b - a), mitErgebnis: true };
             };
-            // Für die Jahres-Siegerehrung: Spieler mit Ergebnis und Namen der Mitspielerliste
+            // Für die Jahres-Siegerehrung: Spieler mit Ergebnis und Mitglieder (wie in der Jahreswertung)
             wertung.namenMitErgebnis = Object.keys(daten);
-            wertung.listenNamen = new Set(Object.keys(eintritt));
+            wertung.mitglieder = mitglieder;
             return wertung;
         }
         function setzJahrVerteilen() {
@@ -5715,9 +5715,9 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             return 0;
         }
         async function jseClubListe(jahr) {
-            const wertung = await berechneJahresstand(`${jahr + 1}-01-01`);
+            const wertung = await berechneJahresstand(`${jahr + 1}-01-01`, jahr);
             const liste = wertung.namenMitErgebnis
-                .filter(n => VEREIN.extern || !wertung.listenNamen.size || wertung.listenNamen.has(n))
+                .filter(n => VEREIN.extern || wertung.mitglieder.has(n))
                 .map(name => ({ name, ...wertung(name) }))
                 .filter(p => p.mitErgebnis)
                 .map(p => ({ name: p.name, punkte: p.total, tage: p.tage }))
@@ -5821,7 +5821,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 `<span>${escapeHtmlAttr(VEREIN.name)} – Siegerehrung Saison ${jahr}</span>` +
                 '<button class="jse-schliessen" onclick="closeJahresSiegerehrung()">Schließen ✕</button>';
             box.querySelector('.jse-titel-club').textContent = `Club – Jahreswertung ${jahr}`;
-            box.querySelector('.jse-titel-online').textContent = `Online – Online-Wertung ${jahr}`;
+            box.querySelector('.jse-titel-online').textContent = `Online – Jahreswertung ${jahr}`;
             const club = box.querySelector('.jse-club'), online = box.querySelector('.jse-online');
             club.innerHTML = online.innerHTML = '<div class="jse-leer">Lade Ergebnisse …</div>';
             box.style.display = 'flex';
