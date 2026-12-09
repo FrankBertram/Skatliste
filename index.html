@@ -2307,7 +2307,7 @@ async function exportPDF() {
       }
     });
 
-    // Testversion: Wasserzeichen "skatlisten.de" schräg über die Liste, direkt ins Bild gemalt
+    // Testversion: Wasserzeichen "www.skatlisten.de" schräg über die Liste, direkt ins Bild gemalt
     // (keine PDF-Transparenz nötig – wird in jedem PDF-Programm und beim Drucken angezeigt)
     if (istDemo) {
       const ctx = canvas.getContext('2d');
@@ -2324,9 +2324,9 @@ async function exportPDF() {
       ctx.textBaseline = 'middle';
       let groesse = diag / 7;
       ctx.font = `bold ${groesse}px Arial, sans-serif`;
-      const breite = ctx.measureText('skatlisten.de').width;
+      const breite = ctx.measureText('www.skatlisten.de').width;
       if (breite > diag * 0.8) { groesse *= diag * 0.8 / breite; ctx.font = `bold ${groesse}px Arial, sans-serif`; }
-      ctx.fillText('skatlisten.de', 0, 0);
+      ctx.fillText('www.skatlisten.de', 0, 0);
       ctx.restore();
     }
 
