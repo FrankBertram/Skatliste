@@ -2122,8 +2122,11 @@ function createPDFButton() {
 }
 
 async function exportPDF() {
+  // Testversion (?club=demo): PDF immer erlauben – die Namen "Spieler 1" usw. sind dort echte
+  // Auswahlwerte, eine unvollständige Liste wird ohne Rückfrage gedruckt (mit Wasserzeichen).
+  const istDemo = getVereinsMode() === 'demo';
   // Spielernamen vollständig?
-  for (let i = 0; i < spielerAnzahl; i++) {
+  if (!istDemo) for (let i = 0; i < spielerAnzahl; i++) {
     if (!spielerNamen[i] || spielerNamen[i] === `Spieler ${i+1}`) {
       alert(`⚠️ Bitte erst alle Spielernamen auswählen (Spieler ${i+1} fehlt)!`);
       return;
@@ -2132,7 +2135,7 @@ async function exportPDF() {
   // Serie komplett? → nur Hinweis, Export darf trotzdem laufen
   const gewaehlteSpielAnz = parseInt(document.querySelector('input[name="karten"]:checked')?.value) || 0;
   const eingetragen = spielDaten.slice(0, gewaehlteSpielAnz).filter(s => s.grundwert).length;
-  if (gewaehlteSpielAnz > 0 && eingetragen < gewaehlteSpielAnz) {
+  if (!istDemo && gewaehlteSpielAnz > 0 && eingetragen < gewaehlteSpielAnz) {
     const weiter = confirm(
       `ℹ️ Hinweis: Die Liste ist noch nicht komplett (${eingetragen} von ${gewaehlteSpielAnz} Spielen eingetragen).\n\n` +
       `Trotzdem als PDF exportieren?`
@@ -2340,8 +2343,27 @@ async function exportPDF() {
     const imgX = marginX + (availW - imgW) / 2;
     pdf.addImage(imgData, 'JPEG', imgX, imgTopY, imgW, imgH, undefined, 'FAST');
 
+    // Testversion: Wasserzeichen "skatlisten.de" schräg über die ganze Seite (halbtransparent)
+    if (istDemo) {
+      const wz = 'skatlisten.de';
+      const winkel = Math.atan2(pageH, pageW) * 180 / Math.PI;  // Diagonale, ca. 55°
+      pdf.saveGraphicsState();
+      if (pdf.GState) pdf.setGState(new pdf.GState({ opacity: 0.13 }));
+      pdf.setTextColor(15, 90, 58);
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(96);
+      const breite = pdf.getTextWidth(wz);
+      const rad = winkel * Math.PI / 180;
+      // Text um seine Mitte drehen: Startpunkt von der Seitenmitte aus zurückrechnen
+      const x = pageW / 2 - (breite / 2) * Math.cos(rad);
+      const y = pageH / 2 + (breite / 2) * Math.sin(rad);
+      pdf.text(wz, x, y, { angle: winkel });
+      pdf.restoreGraphicsState();
+      pdf.setTextColor(0, 0, 0);
+    }
+
     const isoDatum = (listeRekonstruiert && rekonstruiertDatum) || new Date().toISOString().split('T')[0];
-    pdf.save(`Skatliste_${isoDatum}_S${serie}_T${tisch}.pdf`);
+    pdf.save(`Skatliste_${istDemo ? 'Testversion_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
   } catch (e) {
     console.error('PDF-Export fehlgeschlagen:', e);
     alert('⚠️ PDF-Export fehlgeschlagen: ' + (e && e.message ? e.message : e));
