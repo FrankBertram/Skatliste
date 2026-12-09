@@ -1610,7 +1610,7 @@ function updateRanking() {
 
         // ===== Siegerehrung: Platzierungen vom letzten bis zum ersten Platz =====
         // Datenbasis ist die aktuelle Rangliste (nach Serie 2: Gesamt, sonst Serie 1).
-        // Im Dezember (Weihnachtsturnier) mit Weihnachtsbild und -titel.
+        // Beim Weihnachtsturnier (Sondertag "Weihnacht…") mit Weihnachtsbild und -titel.
         let siegerehrung = null;
 
         function siegerehrungDatum() {
@@ -1618,6 +1618,23 @@ function updateRanking() {
             const iso = (el && el.value) || new Date().toISOString().slice(0, 10);
             const [y, m, d] = iso.split('-');
             return { iso, de: `${d}.${m}.${y}`, monat: Number(m) };
+        }
+
+        // Weihnachtsturnier = Sondertag mit "Weihnacht" im Namen (wie bei der Auslosung),
+        // nicht einfach jeder Spieltag im Dezember
+        function istWeihnachtsturnier(iso) {
+            const sonder = EXTRA_SPIELTAGE.find(e => e.iso === iso);
+            return /weihnacht/i.test((sonder && sonder.name) || SPIELTAG_NAMEN[iso] || '');
+        }
+
+        // Logo für Siegerehrungen in hoher Auflösung (Sinthern: 1024er-PNG im Repo,
+        // andere Vereine: Logo-Datei); fehlt die Datei, das eingebettete kleine Logo
+        function siegerehrungLogoImg() {
+            const klein = window.SKAT_LOGO_DATA || '';
+            const gross = VEREIN.extern ? (VEREIN.logo || klein) : 'sinthern_logo_transparent_1024.png';
+            if (!gross) return '';
+            return `<img src="${gross}" alt="Vereinslogo"` +
+                (klein && gross !== klein ? ` onerror="this.onerror=null;this.src=window.SKAT_LOGO_DATA"` : '') + '>';
         }
 
         function siegerehrungBild(platz) {
@@ -1681,7 +1698,7 @@ function updateRanking() {
             const box = document.getElementById('siegerehrungModal');
             // Introseite vor dem letzten Platz
             if (s.pos === s.liste.length) {
-                const logo = window.SKAT_LOGO_DATA ? `<div class="se-intro-logo"><img src="${window.SKAT_LOGO_DATA}" alt="Vereinslogo"></div>` : '';
+                const logo = siegerehrungLogoImg() ? `<div class="se-intro-logo">${siegerehrungLogoImg()}</div>` : '';
                 box.querySelector('.se-inhalt').innerHTML = `
                 <div class="se-text se-intro">
                     ${logo}
@@ -1726,7 +1743,7 @@ function updateRanking() {
             }
             if (currentRound !== 2 && !confirm('Serie 2 ist noch nicht gestartet – Siegerehrung mit dem Stand nach Serie 1 zeigen?')) return;
             const datum = siegerehrungDatum();
-            const weihnachten = datum.monat === 12 && !VEREIN.extern;
+            const weihnachten = !VEREIN.extern && istWeihnachtsturnier(datum.iso);
             siegerehrung = { liste, pos: liste.length, weihnachten, datum }; // pos = liste.length: Introseite
             let box = document.getElementById('siegerehrungModal');
             if (!box) {
@@ -1779,7 +1796,7 @@ function updateRanking() {
                 ? `🎄 ${VEREIN.name} – Weihnachtsturnier ${datum.de} 🎄`
                 : `${VEREIN.name} – Siegerehrung ${datum.de}`;
             box.querySelector('.se-kopf').innerHTML =
-                (window.SKAT_LOGO_DATA ? `<span class="se-logo"><img src="${window.SKAT_LOGO_DATA}" alt="Vereinslogo"></span>` : '') +
+                (siegerehrungLogoImg() ? `<span class="se-logo">${siegerehrungLogoImg()}</span>` : '') +
                 `<span>${kopfText}</span>`;
             box.style.display = 'flex';
             document.body.style.overflow = 'hidden';
@@ -5824,7 +5841,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                 document.body.appendChild(box);
             }
             box.querySelector('.jse-kopf').innerHTML =
-                (window.SKAT_LOGO_DATA ? `<img src="${window.SKAT_LOGO_DATA}" alt="Vereinslogo">` : '') +
+                siegerehrungLogoImg() +
                 `<span>${escapeHtmlAttr(VEREIN.name)} – Siegerehrung Saison ${jahr}</span>` +
                 '<button class="jse-schliessen" onclick="closeJahresSiegerehrung()">Schließen ✕</button>';
             box.querySelector('.jse-titel-club').textContent = `Club – Jahreswertung ${jahr}`;
