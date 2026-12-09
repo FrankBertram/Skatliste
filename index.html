@@ -1049,6 +1049,8 @@ function getVereinsMode() {
     if (club === 'boore' || club === 'devierboore') return '4boore';
     if (club === 'sinthern') return 'sinthern';
     if (club === 'garching') return 'garching';
+    // Neutrale Test-Liste für die Landingpage (willkommen.html → "Spielliste testen")
+    if (club === 'demo') return 'demo';
     // Alter Peter deaktiviert – zum Reaktivieren die Zeile wieder einkommentieren:
     // if (club === 'alterpeter') return 'alterpeter';
     const hash = (window.location.hash || '').replace(/^[#\/]+/, '').toLowerCase();
@@ -1067,8 +1069,10 @@ function isVereinParamActive() { return true; }
 // Vereine ohne Firestore (kein Speichern, kein Live-Sync, keine Setzliste):
 // nur noch das deaktivierte "SC Alter Peter München" – nur lokal + PDF.
 // "de vier Boore" speichert seit V1.30 wie Garching im eigenen Bereich vereine/boore/.
+// Demo (?club=demo, "Spielliste testen" auf der Landingpage): ebenfalls nur lokal + PDF.
 function istVereinOhneFirestore() {
-  return getVereinsMode() === 'alterpeter';
+  const m = getVereinsMode();
+  return m === 'alterpeter' || m === 'demo';
 }
 
 // Sintherner Skatclub (Default, auch Sondertage wie die Stadtmeisterschaft):
@@ -1084,7 +1088,7 @@ function istSinthernModus() {
 function getVereinsId() {
   const m = getVereinsMode();
   if (m === '4boore') return 'boore';
-  if (m === 'garching' || m === 'alterpeter') return m;
+  if (m === 'garching' || m === 'alterpeter' || m === 'demo') return m;
   return 'sinthern';
 }
 
@@ -1735,7 +1739,7 @@ function fillTable() {
   if (startgeldRow) {
     if (!istBoore) {
       const serieAktiv = document.querySelector('input[name="serie"]:checked')?.value || '1';
-      const cfg = (istAlterPeter || istGarching) ? null : (_spieltagConfigCache?.data || null);
+      const cfg = (istAlterPeter || istGarching || vereinModeAbreiz === 'demo') ? null : (_spieltagConfigCache?.data || null);
       // Falls Config-Doc vorhanden: dessen Beträge nehmen, sonst Default 3/0 (Alter Peter 5/0).
       const proSpielerS1 = (cfg && cfg.startgeld_serie1 != null) ? Number(cfg.startgeld_serie1) : (istAlterPeter ? 5 : 3);
       const proSpielerS2 = (cfg && cfg.startgeld_serie2 != null) ? Number(cfg.startgeld_serie2) : 0;
@@ -2683,6 +2687,7 @@ function vereinsStartseite() {
   const m = getVereinsMode();
   if (m === '4boore') return 'devierboore.html';
   if (m === 'garching') return 'garching.html';
+  if (m === 'demo') return 'willkommen.html';
   return 'sinthern.html';
 }
 function createZurueckButton() {
@@ -2857,6 +2862,12 @@ const MITSPIELER_BOORE = [
 	"Weyer, Wilfried",
 	"Winand, Hermann",
 	"Gast"
+];
+
+// ── Neutrale Mitspieler-Liste für die Demo (?club=demo) ─────────────
+const MITSPIELER_DEMO = [
+	"Spieler 1", "Spieler 2", "Spieler 3", "Spieler 4", "Spieler 5",
+	"Spieler 6", "Spieler 7", "Spieler 8", "Spieler 9", "Gast"
 ];
 
 // ── Mitspieler-Liste SC Alter Peter München ────────────────────────
@@ -3180,6 +3191,7 @@ function getAktuelleMitspielerListe() {
   }
   if (vereinMode === '4boore')   return MITSPIELER_BOORE;
   if (vereinMode === 'alterpeter') return MITSPIELER_ALTERPETER;
+  if (vereinMode === 'demo')       return MITSPIELER_DEMO;
   if (vereinMode === 'garching')   return MITSPIELER_GARCHING;
   if (vereinMode === 'sinthern') return MITSPIELER_SINTHERN;
   if (isSpecialDay() && Array.isArray(firebaseMitspielerListe) && firebaseMitspielerListe.length > 0) {
@@ -4432,6 +4444,10 @@ function applyDayConfig() {
       logo.src = 'alterpeter.gif';
     }
     if (name) name.textContent = 'SC Alter Peter München';
+  } else if (vereinMode === 'demo') {
+    setzeTab('Skatliste testen – skatlisten.de', 'Skat.png');
+    if (logo) logo.src = 'Skat.png';
+    if (name) name.textContent = 'Skatliste – Testversion';
   } else if (vereinMode === 'sinthern') {
     if (logo) logo.src = 'Skat.png';
     if (name) name.textContent = '1. Sintherner Skatclub';
@@ -4527,7 +4543,7 @@ function updateCopyright() {
 // Garching / Alter Peter mit eigenem Spielstand, damit sich eine Sinthern-Liste
 // auf demselben Gerät nicht mit der Liste eines anderen Vereins vermischt.
 // Sinthern und Boore teilen sich weiterhin 'skatSpielstand'.
-const STORE_KEY = (['alterpeter', 'garching'].includes(getVereinsMode()))
+const STORE_KEY = (['alterpeter', 'garching', 'demo'].includes(getVereinsMode()))
   ? 'skatSpielstand_' + getVereinsMode()
   : 'skatSpielstand';
 let _db = null;

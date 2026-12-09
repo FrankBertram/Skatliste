@@ -167,7 +167,6 @@
       border: 1px solid #e3e7e5; text-decoration: none; color: var(--text);
       transition: transform .15s, box-shadow .2s;
     }
-    .verein:hover { transform: translateY(-3px); box-shadow: 0 12px 26px rgba(0,0,0,0.1); }
     .verein img { width: 96px; height: 96px; object-fit: contain; margin: 0 auto 12px; }
     .verein b { display: block; font-size: 16px; }
     .verein small { color: var(--grau); font-size: 14px; }
@@ -210,7 +209,8 @@
         <p class="lead">Schluss mit Zettel, Kugelschreiber und Kopfrechnen: Die Spiele werden am Tablet eingetragen –
           Spielwert, Punkte, Platzierung und Abreizgeld rechnet die Liste automatisch nach der Skatordnung.</p>
         <div class="knoepfe">
-          <a class="knopf knopf-gelb" href="#beispiel">Beispiel ansehen</a>
+          <a class="knopf knopf-gelb" href="index.html?club=demo">▶ Spielliste testen</a>
+          <a class="knopf knopf-hell" href="#beispiel">Beispiel ansehen</a>
           <a class="knopf knopf-hell" href="#kontakt">Für Ihren Verein anfragen</a>
         </div>
         <div class="punkte">
@@ -360,7 +360,7 @@
     </div>
   </section>
 
-  <!-- ── Vereine ──────────────────────────────────────── -->
+  <!-- ── Vereine (bewusst ohne Links: Vereinsseiten zeigen Klarnamen in Ranglisten/Skatliste) ── -->
   <section id="vereine" class="grau">
     <div class="inhalt">
       <div class="titel">
@@ -368,21 +368,21 @@
         <h2>Diese Vereine spielen schon digital</h2>
       </div>
       <div class="vereine">
-        <a class="verein" href="sinthern.html">
+        <div class="verein">
           <img src="Skat.png" alt="Logo 1. Sintherner Skatclub" loading="lazy">
           <b>1. Sintherner Skatclub 1992 e.V.</b>
           <small>Pulheim-Sinthern</small>
-        </a>
-        <a class="verein" href="garching.html">
+        </div>
+        <div class="verein">
           <img src="logo_garching.jpg" alt="Logo Skatfreunde Garching" loading="lazy">
           <b>Skatfreunde Garching</b>
           <small>Garching</small>
-        </a>
-        <a class="verein" href="devierboore.html">
+        </div>
+        <div class="verein">
           <img src="devierboore.png" alt="Logo de vier Boore" loading="lazy">
           <b>de vier Boore</b>
           <small>Skatrunde</small>
-        </a>
+        </div>
       </div>
     </div>
   </section>
@@ -399,7 +399,7 @@
           Ein Anspruch auf Verfügbarkeit oder Weiterentwicklung besteht nicht.</p>
         <div class="knoepfe">
           <a class="knopf knopf-gelb" id="kontakt-mail" href="mailto:info@skatlisten.de?subject=skatlisten.de%20f%C3%BCr%20unseren%20Verein">✉️ E-Mail schreiben</a>
-          <a class="knopf knopf-hell" href="index.html">Zur Skatliste</a>
+          <a class="knopf knopf-hell" href="index.html?club=demo">▶ Spielliste testen</a>
         </div>
       </div>
     </div>
