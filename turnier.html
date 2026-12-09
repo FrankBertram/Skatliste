@@ -667,8 +667,9 @@
 
     <div class="btn-row" id="btnFinalRow" style="display:none">
       <button class="btn-secondary" onclick="backToNames()">Namen ändern</button>
-      <button class="btn-primary" id="btnSave" onclick="saveDraw()">Setzliste speichern und zurück</button>
+      <button class="btn-primary" id="btnSave" onclick="saveDraw()">Setzliste speichern</button>
       <button class="btn-primary" onclick="redraw()">Neu auslosen</button>
+      <button class="btn-secondary" id="btnZurueck" onclick="zurueckZumSpieltag()">Zurück zum Spieltag</button>
     </div>
   </div>
 </div>
@@ -1479,7 +1480,8 @@
         document.getElementById('btnFinalRow').style.display = 'flex';
         const btnSave = document.getElementById('btnSave');
         btnSave.disabled = false;
-        btnSave.textContent = 'Setzliste speichern und zurück';
+        btnSave.textContent = 'Setzliste speichern';
+        setzlisteGespeichert = false;
         const st = document.getElementById('saveStatus');
         st.textContent = '';
         st.className = 'save-status';
@@ -1564,7 +1566,8 @@
     // Speicher-Button pro Auslosung zurücksetzen
     const btnSave = document.getElementById('btnSave');
     btnSave.disabled = false;
-    btnSave.textContent = 'Setzliste speichern und zurück';
+    btnSave.textContent = 'Setzliste speichern';
+    setzlisteGespeichert = false;
     const st = document.getElementById('saveStatus');
     st.textContent = '';
     st.className = 'save-status';
@@ -1595,6 +1598,16 @@
       status.className = 'save-status error';
     }
   }
+
+  // --- Zurück zur Spieltag-Seite (getrennt vom Speichern, damit die Auslosung
+  //     nach dem Speichern noch für alle sichtbar bleibt) ---
+  let setzlisteGespeichert = false;
+  function zurueckZumSpieltag() {
+    if (assignment.length && !setzlisteGespeichert &&
+        !confirm('Die Setzliste ist noch nicht gespeichert. Trotzdem zurück zum Spieltag?')) return;
+    location.href = document.getElementById('zurueckLink').href;
+  }
+  window.zurueckZumSpieltag = zurueckZumSpieltag;
 
   // --- In Firestore speichern ---
   async function saveDraw() {
@@ -1643,12 +1656,11 @@
         status.className = 'save-status';
         return;
       }
-      btn.textContent = 'Gespeichert';
-      status.textContent = 'Gespeichert ✓ (' + id + ') – zurück zur Spieltag-Seite …';
+      btn.textContent = 'Gespeichert ✓';
+      status.textContent = 'Setzliste gespeichert ✓ (' + id + ') – die Auslosung bleibt sichtbar. „Zurück zum Spieltag“, wenn alle ihren Platz kennen.';
       status.className = 'save-status ok';
       merkeAuslosungLokal(id.split('_S')[0]);
-      // Zurück zur Spieltag-Seite (dort Tische laut Auslosung im Zwischenstand)
-      setTimeout(() => { location.href = document.getElementById('zurueckLink').href; }, 900);
+      setzlisteGespeichert = true;
     } catch (e) {
       btn.disabled = false;
       const code = e && e.code ? e.code : '';
