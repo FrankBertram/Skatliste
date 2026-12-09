@@ -2307,6 +2307,29 @@ async function exportPDF() {
       }
     });
 
+    // Testversion: Wasserzeichen "skatlisten.de" schräg über die Liste, direkt ins Bild gemalt
+    // (keine PDF-Transparenz nötig – wird in jedem PDF-Programm und beim Drucken angezeigt)
+    if (istDemo) {
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width, h = canvas.height;
+      const winkel = Math.atan2(h, w);
+      const diag = Math.sqrt(w * w + h * h);
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);  // html2canvas hinterlässt eine Skalierung
+      ctx.translate(w / 2, h / 2);
+      ctx.rotate(-winkel);
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = '#0f5a3a';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      let groesse = diag / 7;
+      ctx.font = `bold ${groesse}px Arial, sans-serif`;
+      const breite = ctx.measureText('skatlisten.de').width;
+      if (breite > diag * 0.8) { groesse *= diag * 0.8 / breite; ctx.font = `bold ${groesse}px Arial, sans-serif`; }
+      ctx.fillText('skatlisten.de', 0, 0);
+      ctx.restore();
+    }
+
     // JPEG statt PNG spart ~80–90 % (Skatzettel = viele weiße Flächen, keine Alphakanäle nötig)
     const imgData = canvas.toDataURL('image/jpeg', 0.85);
     const { jsPDF } = window.jspdf;
@@ -2343,24 +2366,6 @@ async function exportPDF() {
     const imgX = marginX + (availW - imgW) / 2;
     pdf.addImage(imgData, 'JPEG', imgX, imgTopY, imgW, imgH, undefined, 'FAST');
 
-    // Testversion: Wasserzeichen "skatlisten.de" schräg über die ganze Seite (halbtransparent)
-    if (istDemo) {
-      const wz = 'skatlisten.de';
-      const winkel = Math.atan2(pageH, pageW) * 180 / Math.PI;  // Diagonale, ca. 55°
-      pdf.saveGraphicsState();
-      if (pdf.GState) pdf.setGState(new pdf.GState({ opacity: 0.13 }));
-      pdf.setTextColor(15, 90, 58);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(96);
-      const breite = pdf.getTextWidth(wz);
-      const rad = winkel * Math.PI / 180;
-      // Text um seine Mitte drehen: Startpunkt von der Seitenmitte aus zurückrechnen
-      const x = pageW / 2 - (breite / 2) * Math.cos(rad);
-      const y = pageH / 2 + (breite / 2) * Math.sin(rad);
-      pdf.text(wz, x, y, { angle: winkel });
-      pdf.restoreGraphicsState();
-      pdf.setTextColor(0, 0, 0);
-    }
 
     const isoDatum = (listeRekonstruiert && rekonstruiertDatum) || new Date().toISOString().split('T')[0];
     pdf.save(`Skatliste_${istDemo ? 'Testversion_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
@@ -3299,7 +3304,8 @@ function generatePlayerNameButtons() {
       const belegtVonPlatz = new Map();
       for (let i = 0; i < spielerAnzahl; i++) {
         const nm = spielerNamen[i];
-        if (i === (pos - 1) || !nm || /^Spieler [1-4]$/.test(nm)) continue;
+        // "Spieler 1"–"Spieler 4" sind Platzhalter – außer in der Testversion, dort echte Namen
+        if (i === (pos - 1) || !nm || (getVereinsMode() !== 'demo' && /^Spieler [1-4]$/.test(nm))) continue;
         belegtVonPlatz.set(nm, i + 1);
       }
       listeAktuell.forEach(name => {
