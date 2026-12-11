@@ -897,6 +897,26 @@
       Für andere Spieleranzahl bitte „🗑 Neu" starten.
     </div>
 
+    <!-- Abrechnung (nur wo centSkatErlaubt(), z. B. Testversion) -->
+    <div id="start-abrechnung-row" style="display:none; align-items:center; gap:10px;">
+      <div style="font-weight:bold; font-size:15px; width:62px; flex-shrink:0;">Abrech&shy;nung:</div>
+      <div id="start-abrechnung-buttons" data-group="abrechnung" style="display:flex; gap:6px; flex:1;">
+        <button type="button" data-val="verein" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">Start-/Abreizgeld</button>
+        <button type="button" data-val="cent-seeger" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">Cent mit Seeger</button>
+        <button type="button" data-val="cent-ohne" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">Cent ohne Seeger</button>
+      </div>
+    </div>
+    <div id="start-tarif-row" style="display:none; align-items:center; gap:10px;">
+      <div style="font-weight:bold; font-size:15px; width:62px; flex-shrink:0;">Tarif:</div>
+      <div id="start-tarif-buttons" data-group="tarif" style="display:flex; gap:6px; flex:1;">
+        <button type="button" data-val="0.1" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">0,1 ct</button>
+        <button type="button" data-val="0.25" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">0,25 ct</button>
+        <button type="button" data-val="0.5" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">0,5 ct</button>
+        <button type="button" data-val="1" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">1 ct</button>
+        <button type="button" data-val="2" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:14px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">2 ct</button>
+      </div>
+    </div>
+
     <div style="display:flex; gap:6px; margin-top:4px;">
       <button type="button" id="start-confirm-btn"
               style="flex:5; padding:10px; font-size:16px; font-weight:bold; color:white; border:none; border-radius:6px;
@@ -991,6 +1011,13 @@
 let spielDaten = [];
 let scale = 1.0;
 let spielerAnzahl = 4;  // 3 oder 4 — zentrale Steuerung
+// Abrechnung: 'verein' (Startgeld/Abreizgeld je nach Verein) oder Cent-Skat
+// ('cent-seeger' = Gesamtpunkte, 'cent-ohne' = nur Spielpunkte); centTarif in Cent pro Punkt
+let abrechnungsArt = 'verein';
+let centTarif = 1;
+// Cent-Skat nur in der Testversion (Vereinslisten rechnen mit Start-/Abreizgeld ab)
+function centSkatErlaubt() { return getVereinsMode() === 'demo'; }
+function istCentSkat() { return centSkatErlaubt() && abrechnungsArt !== 'verein'; }
 let abreizgeldTisch = 0;           // Abreizgeld des Tisches ohne Startgeld/Spieleinsatz (für Firestore 'spieltage')
 let spielerFehlt = [0, 0, 0, 0];   // Boore: Anzahl gefehlter Spielabende, je +4 €
 let fehltPromptShown = false;       // Prompt nur einmal pro Liste
@@ -1292,19 +1319,19 @@ function buildTableStructure() {
   }
   spielpunkteRow += `<td id="sum-eingepasst">0</td><td></td></tr>`;
 
-  let bonusPRow = `<tr><th colspan="12" style="text-align:left; padding: 0 15px; font-size: 14px; background:#f0f0f0;font-weight: 400;">+ (gew. Spiele - verl. Spiele) x 50:</th>`;
+  let bonusPRow = `<tr id="bonus-p-row"><th colspan="12" style="text-align:left; padding: 0 15px; font-size: 14px; background:#f0f0f0;font-weight: 400;">+ (gew. Spiele - verl. Spiele) x 50:</th>`;
   for (let i = 1; i <= n; i++) {
     bonusPRow += `<td class="rechts" id="bonus-p${i}">0</td><td id="bogew-p${i}"></td><td></td>`;
   }
   bonusPRow += `<td></td><td></td></tr>`;
 
-  let bonusGRow = `<tr><th colspan="12" style="text-align:left; padding: 0 15px;font-size: 14px; background:#f0f0f0; font-weight: 400;">+ verl. Spiele der Gegenspieler x ${gMulti}:</th>`;
+  let bonusGRow = `<tr id="bonus-g-row"><th colspan="12" style="text-align:left; padding: 0 15px;font-size: 14px; background:#f0f0f0; font-weight: 400;">+ verl. Spiele der Gegenspieler x ${gMulti}:</th>`;
   for (let i = 1; i <= n; i++) {
     bonusGRow += `<td class="rechts" id="bonus-g${i}">0</td><td id="bogew-g${i}"></td><td></td>`;
   }
   bonusGRow += `<td></td><td></td></tr>`;
 
-  let gesamtRow = `<tr><th colspan="12" style="text-align:left; padding: 0 15px;font-size: 14px; background:#f0f0f0; font-weight:bold;">Gesamtpunkte:</th>`;
+  let gesamtRow = `<tr id="gesamt-row"><th colspan="12" style="text-align:left; padding: 0 15px;font-size: 14px; background:#f0f0f0; font-weight:bold;">Gesamtpunkte:</th>`;
   for (let i = 1; i <= n; i++) {
     gesamtRow += `<td class="rechts" id="gesamt-p${i}">0</td><td></td><td></td>`;
   }
@@ -1345,7 +1372,15 @@ function buildTableStructure() {
   }
   summeRow += `<td></td><td></td></tr>`;
 
-  tfoot.innerHTML = spielpunkteRow + bonusPRow + bonusGRow + gesamtRow + startgeldRow + abreizRow + rangzahlungRow + summeRow;
+  let centRow = `<tr id="cent-row" style="display:none;"><th colspan="12" style="text-align:left; padding: 4px 15px; font-size: 14px; background:#f0f0f0; font-weight:bold; vertical-align:middle; line-height:1.25;"><div id="cent-label">Cent-Skat:</div><div id="cent-regel" style="font-size:11px; font-weight:400; color:#555; line-height:1.2; margin-top:2px; white-space:nowrap;"></div></th>`;
+  for (let i = 1; i <= n; i++) {
+    centRow += `<td class="rechts" id="cent-p${i}" colspan="3" style="font-weight:bold;">0,00 €</td>`;
+  }
+  centRow += `<td></td><td></td></tr>`;
+  const centZahlRow = `<tr id="cent-zahlung-row" style="display:none;"><th colspan="12" style="text-align:left; padding: 4px 15px; font-size: 14px; background:#f0f0f0; font-weight:400; vertical-align:top;">Wer zahlt an wen:</th>` +
+    `<td id="cent-zahlungen" colspan="${3 * n + 1}" style="text-align:left; vertical-align:top; padding: 4px 8px; font-size: 12px; line-height:1.35;"></td><td></td></tr>`;  // letzte (Edit-)Spalte entfernt der PDF-Export
+
+  tfoot.innerHTML = spielpunkteRow + bonusPRow + bonusGRow + gesamtRow + startgeldRow + abreizRow + rangzahlungRow + summeRow + centRow + centZahlRow;
 
   // Header-Beschriftungen (Handy-Kurzlabels) nach Neu-Aufbau wieder anwenden
   if (typeof _updateHeaderLabels === 'function') _updateHeaderLabels();
@@ -1870,8 +1905,67 @@ function fillTable() {
     }
   }
 
+  aktualisiereCentSkat(n, punkteSummen, gewinnZaehler, verlustZaehler, gMulti);
+
   updatePlayerNamesInTable();
   saveState();
+}
+
+// Cent-Skat: jeder rechnet mit jedem ab → Betrag = (n × eigene Punkte − Summe aller) × Tarif.
+// Mit Seeger: Gesamtpunkte (inkl. Bonus 50/30), ohne Seeger: nur Spielpunkte.
+// Ersetzt Startgeld/Abreizgeld/Rangzahlung/Summe; Eingepasste kosten nichts.
+function aktualisiereCentSkat(n, punkteSummen, gewinnZaehler, verlustZaehler, gMulti) {
+  const cent = istCentSkat();
+  const mitSeeger = abrechnungsArt === 'cent-seeger';
+  const zeige = (id, an) => { const el = document.getElementById(id); if (el) el.style.display = an ? '' : 'none'; };
+  ['cent-row', 'cent-zahlung-row'].forEach(id => zeige(id, cent));
+  ['bonus-p-row', 'bonus-g-row', 'gesamt-row'].forEach(id => zeige(id, !cent || mitSeeger));
+  if (!cent) return;
+  ['startgeld-row', 'abreizgeld-row', 'rangzahlung-row', 'summe-row'].forEach(id => zeige(id, false));
+
+  const punkte = [];
+  for (let i = 0; i < n; i++) {
+    let p = punkteSummen[i] || 0;
+    if (mitSeeger) {
+      let gegnerVerl = 0;
+      for (let j = 0; j < n; j++) if (j !== i) gegnerVerl += verlustZaehler[j] || 0;
+      p += ((gewinnZaehler[i] || 0) - (verlustZaehler[i] || 0)) * 50 + gegnerVerl * gMulti;
+    }
+    punkte.push(p);
+  }
+  const summe = punkte.reduce((a, b) => a + b, 0);
+  const euro = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(2).replace('.', ',') + ' €';
+  const tarifText = String(centTarif).replace('.', ',') + ' ct';
+  const betraegeCent = punkte.map(p => Math.round((n * p - summe) * centTarif));  // in Cent
+  for (let i = 0; i < n; i++) {
+    const cell = document.getElementById(`cent-p${i+1}`);
+    if (!cell) continue;
+    const v = betraegeCent[i] / 100;
+    cell.textContent = euro(v);
+    cell.style.color = v > 0 ? 'green' : v < 0 ? 'red' : 'black';
+  }
+  const label = document.getElementById('cent-label');
+  if (label) label.textContent = `Cent-Skat (${tarifText} pro Punkt, ${mitSeeger ? 'mit' : 'ohne'} Seeger):`;
+  const regel = document.getElementById('cent-regel');
+  if (regel) regel.textContent = `(jeder mit jedem, nach ${mitSeeger ? 'Gesamtpunkten' : 'Spielpunkten'})`;
+
+  // Wer zahlt an wen: Zahler der Reihe nach an die Empfänger (höchster Betrag zuerst)
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const name = i => spielerNamen[i] || `Spieler ${i + 1}`;
+  const zahler = [], empf = [];
+  betraegeCent.forEach((c, i) => { if (c < 0) zahler.push({ i, c: -c }); else if (c > 0) empf.push({ i, c }); });
+  zahler.sort((a, b) => b.c - a.c); empf.sort((a, b) => b.c - a.c);
+  const zeilen = [];
+  let z = 0, e = 0;
+  while (z < zahler.length && e < empf.length) {
+    const b = Math.min(zahler[z].c, empf[e].c);
+    if (b > 0) zeilen.push(`${esc(name(zahler[z].i))} → ${esc(name(empf[e].i))}: <b>${(b / 100).toFixed(2).replace('.', ',')} €</b>`);
+    zahler[z].c -= b; empf[e].c -= b;
+    if (zahler[z].c === 0) z++;
+    if (empf[e].c === 0) e++;
+  }
+  const zEl = document.getElementById('cent-zahlungen');
+  if (zEl) zEl.innerHTML = zeilen.length ? zeilen.join(' &nbsp;·&nbsp; ') : '—';
 }
 
 
@@ -4637,7 +4731,9 @@ function _buildState() {
     spielerPreset: spielerPreset,
     spielerPresetDatum: spielerPresetDatum,
     listeRekonstruiert: listeRekonstruiert,
-    rekonstruiertDatum: rekonstruiertDatum
+    rekonstruiertDatum: rekonstruiertDatum,
+    abrechnungsArt: abrechnungsArt,
+    centTarif: centTarif
   };
 }
 
@@ -4680,6 +4776,8 @@ function _applyState(state) {
                    spielerPresetDatum === heuteIsoLokal())
     ? state.spielerPreset.slice() : null;
   if (!spielerPreset) spielerPresetDatum = null;
+  abrechnungsArt = ['verein', 'cent-seeger', 'cent-ohne'].includes(state.abrechnungsArt) ? state.abrechnungsArt : 'verein';
+  centTarif = Number(state.centTarif) > 0 ? Number(state.centTarif) : 1;
   listeRekonstruiert = state.listeRekonstruiert === true;
   rekonstruiertDatum = listeRekonstruiert ? (state.rekonstruiertDatum || '') : '';
 
@@ -4972,6 +5070,17 @@ function openStartDialog(mode) {
     _startDialogAuslosung = null;
     _renderStartSpielerPreview(null);
   });
+  // Abrechnung (Cent-Skat) nur wo erlaubt
+  const abrRow = document.getElementById('start-abrechnung-row');
+  const tarifRow = document.getElementById('start-tarif-row');
+  const erlaubt = centSkatErlaubt();
+  if (abrRow) abrRow.style.display = erlaubt ? 'flex' : 'none';
+  const tarifZeigen = v => { if (tarifRow) tarifRow.style.display = (erlaubt && v !== 'verein') ? 'flex' : 'none'; };
+  if (erlaubt) {
+    _setupStartGroup('start-abrechnung-buttons', abrechnungsArt, tarifZeigen);
+    _setupStartGroup('start-tarif-buttons', centTarif, null);
+  }
+  tarifZeigen(abrechnungsArt);
   // Dialogtitel je nach Modus
   const h3 = dlg.querySelector('h3');
   if (h3) h3.textContent = (_startDialogMode === 'reset') ? 'Neue Liste' : 'Auswahl';
@@ -5094,6 +5203,10 @@ document.getElementById('start-confirm-btn').addEventListener('click', () => {
   const sp = document.getElementById('start-spieler-buttons').dataset.selected || '4';
   const sr = document.getElementById('start-serie-buttons').dataset.selected   || '1';
   const ti = document.getElementById('start-tisch-buttons').dataset.selected   || '1';
+  if (centSkatErlaubt()) {
+    abrechnungsArt = document.getElementById('start-abrechnung-buttons').dataset.selected || 'verein';
+    centTarif = Number(document.getElementById('start-tarif-buttons').dataset.selected) || 1;
+  }
 
   // Modus 'reset': gesamte Liste leeren, dann mit gewählten Werten neu starten
   if (_startDialogMode === 'reset') {
@@ -5162,6 +5275,7 @@ document.getElementById('start-confirm-btn').addEventListener('click', () => {
   const tiSelect = document.getElementById('tisch-auswahl');
   if (tiSelect) tiSelect.value = ti;
 
+  fillTable();   // Abrechnungsart kann sich geändert haben
   saveState();
   document.getElementById('start-dialog').close();
   autoScalePage();
