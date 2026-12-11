@@ -1013,10 +1013,13 @@ let scale = 1.0;
 let spielerAnzahl = 4;  // 3 oder 4 — zentrale Steuerung
 // Abrechnung: 'verein' (Startgeld/Abreizgeld je nach Verein) oder Cent-Skat
 // ('cent-seeger' = Gesamtpunkte, 'cent-ohne' = nur Spielpunkte); centTarif in Cent pro Punkt
-let abrechnungsArt = 'verein';
+let abrechnungsArt = (getVereinsMode() === 'privat') ? 'cent-seeger' : 'verein';
 let centTarif = 1;
 // Cent-Skat nur in der Testversion (Vereinslisten rechnen mit Start-/Abreizgeld ab)
-function centSkatErlaubt() { return getVereinsMode() === 'demo'; }
+function centSkatErlaubt() { return istTestOderPrivat(); }
+// Testversion (?club=demo) und private Skatrunde (?club=privat): nur lokal, ohne Verein
+function istTestOderPrivat() { const m = getVereinsMode(); return m === 'demo' || m === 'privat'; }
+function istPrivatModus() { return getVereinsMode() === 'privat'; }
 function istCentSkat() { return centSkatErlaubt() && abrechnungsArt !== 'verein'; }
 let abreizgeldTisch = 0;           // Abreizgeld des Tisches ohne Startgeld/Spieleinsatz (für Firestore 'spieltage')
 let spielerFehlt = [0, 0, 0, 0];   // Boore: Anzahl gefehlter Spielabende, je +4 €
@@ -1078,6 +1081,8 @@ function getVereinsMode() {
     if (club === 'garching') return 'garching';
     // Neutrale Test-Liste für die Landingpage (willkommen.html → "Spielliste testen")
     if (club === 'demo') return 'demo';
+    // Private Skatrunde: Namen frei eintippen, PDF ohne Wasserzeichen
+    if (club === 'privat') return 'privat';
     // Alter Peter deaktiviert – zum Reaktivieren die Zeile wieder einkommentieren:
     // if (club === 'alterpeter') return 'alterpeter';
     const hash = (window.location.hash || '').replace(/^[#\/]+/, '').toLowerCase();
@@ -1099,7 +1104,7 @@ function isVereinParamActive() { return true; }
 // Demo (?club=demo, "Spielliste testen" auf der Landingpage): ebenfalls nur lokal + PDF.
 function istVereinOhneFirestore() {
   const m = getVereinsMode();
-  return m === 'alterpeter' || m === 'demo';
+  return m === 'alterpeter' || m === 'demo' || m === 'privat';
 }
 
 // Sintherner Skatclub (Default, auch Sondertage wie die Stadtmeisterschaft):
@@ -1115,7 +1120,7 @@ function istSinthernModus() {
 function getVereinsId() {
   const m = getVereinsMode();
   if (m === '4boore') return 'boore';
-  if (m === 'garching' || m === 'alterpeter' || m === 'demo') return m;
+  if (m === 'garching' || m === 'alterpeter' || m === 'demo' || m === 'privat') return m;
   return 'sinthern';
 }
 
@@ -1775,7 +1780,7 @@ function fillTable() {
   if (startgeldRow) {
     if (!istBoore) {
       const serieAktiv = document.querySelector('input[name="serie"]:checked')?.value || '1';
-      const cfg = (istAlterPeter || istGarching || vereinModeAbreiz === 'demo') ? null : (_spieltagConfigCache?.data || null);
+      const cfg = (istAlterPeter || istGarching || vereinModeAbreiz === 'demo' || vereinModeAbreiz === 'privat') ? null : (_spieltagConfigCache?.data || null);
       // Falls Config-Doc vorhanden: dessen Beträge nehmen, sonst Default 3/0 (Alter Peter 5/0).
       const proSpielerS1 = (cfg && cfg.startgeld_serie1 != null) ? Number(cfg.startgeld_serie1) : (istAlterPeter ? 5 : 3);
       const proSpielerS2 = (cfg && cfg.startgeld_serie2 != null) ? Number(cfg.startgeld_serie2) : 0;
@@ -2263,8 +2268,9 @@ async function exportPDF() {
   // Testversion (?club=demo): PDF immer erlauben – die Namen "Spieler 1" usw. sind dort echte
   // Auswahlwerte, eine unvollständige Liste wird ohne Rückfrage gedruckt (mit Wasserzeichen).
   const istDemo = getVereinsMode() === 'demo';
+  const istPrivat = istPrivatModus();  // private Runde: wie Testversion (auch mit Wasserzeichen)
   // Spielernamen vollständig?
-  if (!istDemo) for (let i = 0; i < spielerAnzahl; i++) {
+  if (!istDemo && !istPrivat) for (let i = 0; i < spielerAnzahl; i++) {
     if (!spielerNamen[i] || spielerNamen[i] === `Spieler ${i+1}`) {
       alert(`⚠️ Bitte erst alle Spielernamen auswählen (Spieler ${i+1} fehlt)!`);
       return;
@@ -2273,7 +2279,7 @@ async function exportPDF() {
   // Serie komplett? → nur Hinweis, Export darf trotzdem laufen
   const gewaehlteSpielAnz = parseInt(document.querySelector('input[name="karten"]:checked')?.value) || 0;
   const eingetragen = spielDaten.slice(0, gewaehlteSpielAnz).filter(s => s.grundwert).length;
-  if (!istDemo && gewaehlteSpielAnz > 0 && eingetragen < gewaehlteSpielAnz) {
+  if (!istDemo && !istPrivat && gewaehlteSpielAnz > 0 && eingetragen < gewaehlteSpielAnz) {
     const weiter = confirm(
       `ℹ️ Hinweis: Die Liste ist noch nicht komplett (${eingetragen} von ${gewaehlteSpielAnz} Spielen eingetragen).\n\n` +
       `Trotzdem als PDF exportieren?`
@@ -2447,7 +2453,7 @@ async function exportPDF() {
 
     // Testversion: Wasserzeichen "www.skatlisten.de" schräg über die Liste, direkt ins Bild gemalt
     // (keine PDF-Transparenz nötig – wird in jedem PDF-Programm und beim Drucken angezeigt)
-    if (istDemo) {
+    if (istDemo || istPrivat) {
       const ctx = canvas.getContext('2d');
       const w = canvas.width, h = canvas.height;
       const winkel = Math.atan2(h, w);
@@ -2506,7 +2512,7 @@ async function exportPDF() {
 
 
     const isoDatum = (listeRekonstruiert && rekonstruiertDatum) || new Date().toISOString().split('T')[0];
-    pdf.save(`Skatliste_${istDemo ? 'Testversion_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
+    pdf.save(`Skatliste_${istDemo ? 'Testversion_' : istPrivat ? 'Privat_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
   } catch (e) {
     console.error('PDF-Export fehlgeschlagen:', e);
     alert('⚠️ PDF-Export fehlgeschlagen: ' + (e && e.message ? e.message : e));
@@ -2852,7 +2858,7 @@ function vereinsStartseite() {
   const m = getVereinsMode();
   if (m === '4boore') return 'devierboore.html';
   if (m === 'garching') return 'garching.html';
-  if (m === 'demo') return 'willkommen.html';
+  if (m === 'demo' || m === 'privat') return 'willkommen.html';
   return 'sinthern.html';
 }
 function createZurueckButton() {
@@ -3356,7 +3362,7 @@ function getAktuelleMitspielerListe() {
   }
   if (vereinMode === '4boore')   return MITSPIELER_BOORE;
   if (vereinMode === 'alterpeter') return MITSPIELER_ALTERPETER;
-  if (vereinMode === 'demo')       return MITSPIELER_DEMO;
+  if (vereinMode === 'demo' || vereinMode === 'privat') return MITSPIELER_DEMO;
   if (vereinMode === 'garching')   return MITSPIELER_GARCHING;
   if (vereinMode === 'sinthern') return MITSPIELER_SINTHERN;
   if (isSpecialDay() && Array.isArray(firebaseMitspielerListe) && firebaseMitspielerListe.length > 0) {
@@ -3383,6 +3389,75 @@ function _tauschePunkteZwischenPositionen(pos1, pos2) {
     if (s.spieler === pos1)      s.spieler = pos2;
     else if (s.spieler === pos2) s.spieler = pos1;
   });
+}
+
+// Private Skatrunde: Name frei eintippen (Vorschläge = zuletzt benutzte Namen auf diesem Gerät)
+const PRIVAT_NAMEN_KEY = 'skatPrivatNamen';
+function _privatNamenLaden() {
+  try { const a = JSON.parse(localStorage.getItem(PRIVAT_NAMEN_KEY) || '[]'); return Array.isArray(a) ? a : []; }
+  catch { return []; }
+}
+function _privatNamenMerken(name) {
+  try {
+    const a = _privatNamenLaden().filter(n => n !== name);
+    a.unshift(name);
+    localStorage.setItem(PRIVAT_NAMEN_KEY, JSON.stringify(a.slice(0, 30)));
+  } catch {}
+}
+function _privatNamenEingabe(pos, container, btn) {
+  const input = document.createElement('input');
+  input.type = 'text';
+  input.maxLength = 24;
+  input.placeholder = `Name Platz ${pos}`;
+  const aktuell = spielerNamen[pos - 1] || '';
+  input.value = /^Spieler [1-4]$/.test(aktuell) ? '' : aktuell;
+  input.style.cssText = 'font-size:15px; padding:5px 8px; width:170px; border-radius:6px; border:2px solid #0f5a3a';
+  input.autocomplete = 'off';
+  input.enterKeyHint = 'done';
+  const dl = document.createElement('datalist');
+  dl.id = `privat-namen-${pos}`;
+  const andere = spielerNamen.slice(0, spielerAnzahl).filter((n, i) => i !== pos - 1);
+  _privatNamenLaden().filter(n => !andere.includes(n)).forEach(n => {
+    const o = document.createElement('option'); o.value = n; dl.appendChild(o);
+  });
+  input.setAttribute('list', dl.id);
+
+  let fertig = false;
+  const schliessen = (uebernehmen) => {
+    if (fertig) return;
+    fertig = true;
+    if (uebernehmen) {
+      const neu = input.value.trim().replace(/\s+/g, ' ');
+      if (neu && neu !== aktuell) {
+        const andererIndex = spielerNamen.findIndex((n, i) => i !== pos - 1 && i < spielerAnzahl && n === neu);
+        if (andererIndex >= 0) {
+          alert(`"${neu}" sitzt schon an Platz ${andererIndex + 1}. Bitte einen anderen Namen eingeben.`);
+          fertig = false;
+          input.focus(); input.select();
+          return;
+        }
+        spielerNamen[pos - 1] = neu;
+        btn.textContent = neu;
+        _privatNamenMerken(neu);
+        updatePlayerNamesInTable();
+        saveState();
+      }
+    }
+    if (input.parentNode) container.removeChild(input);
+    if (dl.parentNode) container.removeChild(dl);
+    if (!container.contains(btn)) container.appendChild(btn);
+  };
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); schliessen(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); schliessen(false); }
+  });
+  input.addEventListener('blur', () => setTimeout(() => schliessen(true), 120));
+
+  container.removeChild(btn);
+  container.appendChild(input);
+  container.appendChild(dl);
+  input.focus();
+  input.select();
 }
 
 function generatePlayerNameButtons() {
@@ -3417,6 +3492,7 @@ function generatePlayerNameButtons() {
     btn.style.borderRadius = "6px";
 
     btn.addEventListener("click", () => {
+      if (istPrivatModus()) { _privatNamenEingabe(pos, container, btn); return; }
       const select = document.createElement("select");
       select.style.fontSize = "15px";
       select.style.padding = "4px 8px";
@@ -3443,7 +3519,7 @@ function generatePlayerNameButtons() {
       for (let i = 0; i < spielerAnzahl; i++) {
         const nm = spielerNamen[i];
         // "Spieler 1"–"Spieler 4" sind Platzhalter – außer in der Testversion, dort echte Namen
-        if (i === (pos - 1) || !nm || (getVereinsMode() !== 'demo' && /^Spieler [1-4]$/.test(nm))) continue;
+        if (i === (pos - 1) || !nm || (!istTestOderPrivat() && /^Spieler [1-4]$/.test(nm))) continue;
         belegtVonPlatz.set(nm, i + 1);
       }
       listeAktuell.forEach(name => {
@@ -4614,6 +4690,10 @@ function applyDayConfig() {
     setzeTab('Skatliste testen – skatlisten.de', 'Skat.png');
     if (logo) logo.src = 'Skat.png';
     if (name) name.textContent = 'Skatliste – Testversion';
+  } else if (vereinMode === 'privat') {
+    setzeTab('Skatliste – Private Runde', 'Skat.png');
+    if (logo) logo.src = 'Skat.png';
+    if (name) name.textContent = 'Skatliste – Private Runde';
   } else if (vereinMode === 'sinthern') {
     if (logo) logo.src = 'Skat.png';
     if (name) name.textContent = '1. Sintherner Skatclub';
@@ -4709,7 +4789,7 @@ function updateCopyright() {
 // Garching / Alter Peter mit eigenem Spielstand, damit sich eine Sinthern-Liste
 // auf demselben Gerät nicht mit der Liste eines anderen Vereins vermischt.
 // Sinthern und Boore teilen sich weiterhin 'skatSpielstand'.
-const STORE_KEY = (['alterpeter', 'garching', 'demo'].includes(getVereinsMode()))
+const STORE_KEY = (['alterpeter', 'garching', 'demo', 'privat'].includes(getVereinsMode()))
   ? 'skatSpielstand_' + getVereinsMode()
   : 'skatSpielstand';
 let _db = null;
