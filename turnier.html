@@ -1403,7 +1403,7 @@
     requestAnimationFrame(frame);
 
     // --- Ablauf: je Tisch alle Kugeln gemeinsam ziehen ---
-    const T0 = 3500, TPRO = 3800; // Mischen vorab, Zeit je Tisch (ms)
+    const T0 = 5000, TPRO = 3800; // Mischen vorab, Zeit je Tisch (ms)
     const spaeter = (ms, fn) => setTimeout(() => { if (lauf === trommelLauf) fn(); }, ms);
 
     function fliegeZumSitz(k, a, i) {
@@ -1450,9 +1450,15 @@
 
     assignment.forEach((a, ti) => {
       const start = T0 + ti * TPRO;
-      spaeter(start, () => {
-        titel = `Tisch ${a.table}`;
-        // Tisch unterhalb des sichtbaren Bereichs ins Bild holen (Trommel bleibt oben stehen)
+      spaeter(start, () => { titel = `Tisch ${a.table}`; });
+      // Tisch unterhalb des sichtbaren Bereichs ins Bild holen (Trommel bleibt oben stehen) –
+      // aber erst, wenn die letzte Kugel des vorigen Tischs gelandet ist, sonst verrutscht ihr Flugziel
+      let scrollZeit = start;
+      if (ti > 0) {
+        const vorher = assignment[ti - 1];
+        scrollZeit = Math.max(start, T0 + (ti - 1) * TPRO + 2500 + (vorher.members.length - 1) * 200 + 1250);
+      }
+      spaeter(scrollZeit, () => {
         const rc = tableCards[ti].getBoundingClientRect();
         if (rc.bottom > window.innerHeight) tableCards[ti].scrollIntoView({ behavior: 'smooth', block: 'end' });
       });
