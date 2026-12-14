@@ -981,30 +981,14 @@
   function runDraw() {
     document.getElementById('btnFinalRow').style.display = 'none';
 
-    // *** NEUE ZEILE: Definiere die Person, die zu einem 3er-Tisch soll ***
-    const preferredToThree = 'Pestotnik, Ralf'; // ← HIER DEN NAMEN ANPASSEN!
-
     // Tischgrößen: erst alle 4er, dann alle 3er
     const sizes = [];
     for (let i = 0; i < tablePlan.fours; i++) sizes.push(4);
     for (let i = 0; i < tablePlan.threes; i++) sizes.push(3);
 
     // Zufällige Permutation -> feste, konfliktfreie Zuordnung (jeder Name genau einmal)
-    let perm = shuffle(players);
-    
-    // *** NEUE LOGIK: Stelle sicher, dass preferredToThree in einen 3er-Tisch am Ende kommt ***
-    if (tablePlan.threes > 0 && players.includes(preferredToThree)) {
-      const idx = perm.indexOf(preferredToThree);
-      if (idx > -1) {
-        perm.splice(idx, 1); // entfernen
-        
-        // Berechne, wo die 3er-Tische beginnen (nach allen 4er-Tischen)
-        const startOfThrees = tablePlan.fours * 4; // Anzahl Spieler in 4er-Tischen
-        
-        // Füge die Person am Anfang der 3er-Tische ein
-        perm.splice(startOfThrees, 0, preferredToThree);
-      }
-    }
+    // (keine Sonderregel mehr: alle Spieler werden gleich gelost)
+    const perm = shuffle(players);
 
     trommelLauf++; // eine evtl. noch laufende Lostrommel anhalten
     if (darstellung === 'trommel') { runTrommel(perm, sizes); return; }
