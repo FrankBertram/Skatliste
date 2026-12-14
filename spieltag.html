@@ -313,6 +313,7 @@
                 <button onclick="auslosungStarten()" style="font-size:11px;padding:3px 6px;margin:0;width:auto;background:#6a1b9a;color:white;border:none;border-radius:4px;cursor:pointer;">Auslosung</button>
                 <button onclick="showSetzlisteJahresstand()" title="Markierte (anwesende) Spieler nach Jahresstand auf die Tische setzen" style="font-size:11px;padding:3px 6px;margin:0;width:auto;background:#00695c;color:white;border:none;border-radius:4px;cursor:pointer;">Setzliste</button>
             </div>
+            <div id="auslosungHinweis" style="display:none;font-size:12px;color:#4a148c;background:#ede7f6;border-radius:4px;padding:3px 6px;margin-bottom:5px;"></div>
             <div class="checkbox-list" id="playerCheckboxes"></div>
             
             <button class="add-player" onclick="showAddPlayer()">Gast hinzufügen</button>
@@ -882,21 +883,59 @@ function loadPlayers(text) {
             return /weihnacht|preisskat/i.test(name)
                 || (typeof window.istSonderpreisskat === 'function' && window.istSonderpreisskat(datum));
         }
+        // Auswahlfenster mit klar beschrifteten Knöpfen statt confirm() (OK/Abbrechen).
+        // knoepfe: [{ wert, text, farbe, haupt }]; Escape oder Klick daneben liefert wertSonst.
+        function auswahlFenster(titel, text, knoepfe, wertSonst) {
+            return new Promise(resolve => {
+                const box = document.createElement('div');
+                box.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:20000;display:flex;align-items:center;justify-content:center;font-family:Arial,sans-serif;';
+                const stil = 'padding:12px;border:none;border-radius:6px;cursor:pointer;font-size:15px;width:100%;margin:0;color:white;';
+                box.innerHTML = `
+<div style="background:white;padding:20px;border-radius:10px;max-width:400px;width:90%;box-shadow:0 4px 20px rgba(0,0,0,0.3);">
+  <h3 style="margin:0 0 8px 0;"></h3>
+  <p style="margin:0 0 16px 0;font-size:14px;color:#444;"></p>
+  <div class="af-knoepfe" style="display:flex;flex-direction:column;gap:8px;"></div>
+</div>`;
+                box.querySelector('h3').textContent = titel;
+                box.querySelector('p').textContent = text;
+                const fertig = wert => { box.remove(); document.removeEventListener('keydown', taste); resolve(wert); };
+                const taste = ev => { if (ev.key === 'Escape') fertig(wertSonst); };
+                let haupt = null;
+                knoepfe.forEach(k => {
+                    const b = document.createElement('button');
+                    b.type = 'button';
+                    b.textContent = k.text;
+                    b.style.cssText = stil + 'background:' + k.farbe + ';' + (k.haupt ? 'font-weight:bold;' : '');
+                    b.onclick = () => fertig(k.wert);
+                    box.querySelector('.af-knoepfe').appendChild(b);
+                    if (k.haupt) haupt = b;
+                });
+                box.addEventListener('click', ev => { if (ev.target === box) fertig(wertSonst); });
+                document.addEventListener('keydown', taste);
+                document.body.appendChild(box);
+                if (haupt) haupt.focus();
+            });
+        }
+        window.auswahlFenster = auswahlFenster;
+
         function auslosungSerie(datum) {
             if (!zweiAuslosungen(datum)) return 1;
             const gemerkt = ladeGemerkteAuslosungen();
             const s1 = gemerkt[datum + '_S1'];
             if (!s1) return 1;
             const [y, m, d] = datum.split('-');
-            return confirm(`Für den ${d}.${m}.${y} ist Serie 1 bereits ${s1.art === 'setzliste' ? 'als Setzliste gespeichert' : 'ausgelost'}.
-
-OK = Serie 2 auslosen
-Abbrechen = Serie 1 neu auslosen`) ? 2 : 1;
+            const wie = s1.art === 'setzliste' ? 'als Setzliste gespeichert' : 'ausgelost';
+            // Eigenes Auswahlfenster statt confirm() (dort hieß "Abbrechen" = Serie 1 neu auslosen)
+            return auswahlFenster('Welche Serie auslosen?', `Für den ${d}.${m}.${y} ist Serie 1 bereits ${wie}.`, [
+                { wert: 2, text: 'Serie 2 auslosen', farbe: '#2e7d32', haupt: true },
+                { wert: 1, text: 'Serie 1 neu auslosen', farbe: '#ef6c00' },
+                { wert: 0, text: 'Abbrechen', farbe: '#9e9e9e' }
+            ], 0);
         }
         window.auslosungSerie = auslosungSerie;
 
         // Markierte Spieler an die Turnierseite übergeben und dorthin wechseln.
-        function auslosungStarten() {
+        async function auslosungStarten() {
             const sel = document.getElementById('spieltagSelect');
             const datum = sel ? sel.value : '';
             if (!datum) {
@@ -917,7 +956,7 @@ Abbrechen = Serie 1 neu auslosen`) ? 2 : 1;
             } catch (e) {
                 console.warn('Teilnehmer konnten nicht übergeben werden:', e);
             }
-            const serie = auslosungSerie(datum);
+            const serie = await auslosungSerie(datum);
             if (!serie) return;
             // Weihnachtsturnier (Sondertag mit "Weihnacht" im Namen): weihnachtliche Auslosung
             const sonder = EXTRA_SPIELTAGE.find(e => e.iso === datum);
@@ -942,7 +981,36 @@ Abbrechen = Serie 1 neu auslosen`) ? 2 : 1;
             alle[a.datum + '_S' + a.serie] = { datum: a.datum, serie: String(a.serie), tische: a.tische, ...(a.art ? { art: a.art } : {}) };
             Object.keys(alle).sort().slice(0, -10).forEach(k => delete alle[k]); // nur die letzten 10
             try { localStorage.setItem(auslosungKey(), JSON.stringify(alle)); } catch (e) { /* voll */ }
+            aktualisiereAuslosungHinweis();
         }
+        // Hinweis unter den Knöpfen "Auslosung"/"Setzliste": was ist für den gewählten Spieltag
+        // schon ausgelost bzw. als Setzliste gespeichert (auf diesem Gerät gemerkt/aus Firestore geladen)
+        function aktualisiereAuslosungHinweis() {
+            const el = document.getElementById('auslosungHinweis');
+            if (!el) return;
+            const sel = document.getElementById('spieltagSelect');
+            const datum = sel ? sel.value : '';
+            const alle = datum ? ladeGemerkteAuslosungen() : {};
+            const serien = ['1', '2'].filter(nr => alle[datum + '_S' + nr]);
+            el.innerHTML = '';
+            if (!serien.length) { el.style.display = 'none'; return; }
+            const [y, m, d] = datum.split('-');
+            el.append(`🎲 ${d}.${m}.${y}: `);
+            serien.forEach((nr, i) => {
+                const a = alle[datum + '_S' + nr];
+                if (i) el.append(' · ');
+                el.append(`Serie ${nr} ✓ ${a.art === 'setzliste' ? 'Setzliste' : 'ausgelost'} `);
+                const x = document.createElement('button');
+                x.type = 'button';
+                x.textContent = '✕';
+                x.title = `Auslosung/Setzliste Serie ${nr} löschen`;
+                x.style.cssText = 'font-size:11px;padding:0 5px;margin:0 0 0 2px;width:auto;background:#c62828;color:white;border:none;border-radius:3px;cursor:pointer;line-height:16px;';
+                x.onclick = () => window.auslosungLoeschen && window.auslosungLoeschen(datum, nr);
+                el.appendChild(x);
+            });
+            el.style.display = '';
+        }
+        window.aktualisiereAuslosungHinweis = aktualisiereAuslosungHinweis;
         function auslosungFuerAnzeige(serie) {
             const sel = document.getElementById('spieltagSelect');
             const datum = sel ? sel.value : '';
@@ -1474,6 +1542,7 @@ function setMaskiert(an) {
 }
 
 function updateRanking() {
+    aktualisiereAuslosungHinweis();
     const maskCb = document.getElementById('maskiertCb');
     if (maskCb) maskCb.checked = maskiert;
     // Anzahl der gewählten Mitspieler in der Überschrift "Mitspieler wählen: ##"
@@ -3814,7 +3883,7 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
             if (!datum) { alert('Bitte zuerst oben den Spieltag auswählen – die Setzliste wird für diesen Spieltag gespeichert.'); if (sel) sel.focus(); return; }
             const anwesend = allPlayers.filter(p => { const cb = document.getElementById('cb_' + p); return cb && cb.checked; });
             if (anwesend.length < 3) { alert('Bitte zuerst die anwesenden Spieler markieren (mindestens 3).'); return; }
-            const serie = window.auslosungSerie(datum);
+            const serie = await window.auslosungSerie(datum);
             if (!serie) return;
             let box = document.getElementById('setzJahrModal');
             if (!box) {
@@ -6083,6 +6152,29 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
         };
         window.ladeAuslosungAnzeige();
 
+        // Auslosung/Setzliste einer Serie löschen: in Firestore (turnierauslosungen/<datum>_S<serie>,
+        // dann bekommen auch die Tablets sie nicht mehr) und auf diesem Gerät
+        window.auslosungLoeschen = async function(datum, serie) {
+            const a = ladeGemerkteAuslosungen()[datum + '_S' + serie];
+            const was = a && a.art === 'setzliste' ? 'Setzliste' : 'Auslosung';
+            const [y, m, d] = datum.split('-');
+            const ok = await window.auswahlFenster(`${was} löschen?`,
+                `${was} Serie ${serie} vom ${d}.${m}.${y} löschen – in der Cloud und auf diesem Gerät. Die Tablets laden sie dann nicht mehr.`, [
+                { wert: true, text: `${was} Serie ${serie} löschen`, farbe: '#c62828', haupt: true },
+                { wert: false, text: 'Abbrechen', farbe: '#9e9e9e' }
+            ], false);
+            if (!ok) return;
+            try {
+                await deleteDoc(doc(db, BEREICH + 'turnierauslosungen', `${datum}_S${serie}`));
+            } catch (err) {
+                alert(`⚠️ Löschen in der Cloud fehlgeschlagen: ${err && err.message ? err.message : err}\n\nAuf diesem Gerät wird sie trotzdem entfernt.`);
+            }
+            const alle = ladeGemerkteAuslosungen();
+            delete alle[datum + '_S' + serie];
+            try { localStorage.setItem(auslosungKey(), JSON.stringify(alle)); } catch (e) { /* ignorieren */ }
+            updateRanking();
+        };
+
         window.importFromFirestore = async function() {
             if (!window.skatImportHelper) {
                 alert('App ist noch nicht bereit – bitte einen Moment warten und erneut klicken.');
@@ -6101,7 +6193,10 @@ ${code ? `<div style="text-align:center;margin:12px 0;">
                     return;
                 }
                 // Darstellung der Rangliste wählen (maskiert: Punkte als xxx0)
-                setMaskiert(confirm('Rangliste maskiert anzeigen (Punkte als xxx0)?\n\nOK = maskiert\nAbbrechen = normale Anzeige'));
+                setMaskiert(await window.auswahlFenster('Rangliste anzeigen', 'Wie soll die Rangliste angezeigt werden?', [
+                    { wert: false, text: 'Normale Anzeige', farbe: '#1565c0', haupt: true },
+                    { wert: true, text: 'Maskiert (Punkte als xxx0)', farbe: '#6a1b9a' }
+                ], false));
                 let mode = 'all';
                 if (window.skatImportHelper.hasAnyResults()) {
                     mode = await askImportMode();
