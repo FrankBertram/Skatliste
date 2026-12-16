@@ -640,23 +640,29 @@
     // Gesamtwertung: Punkte je Spieler über alle Serien
     const gesamt = {};
     let abreizSumme = 0;
+    let mitGv = false; // gew./verl. nur zeigen, wenn mindestens eine Liste sie enthält
     listen.forEach(l => {
       abreizSumme += Number(l.abreizgeld) || 0;
       (l.spieler || []).forEach(sp => {
         const g = gesamt[sp.name] || (gesamt[sp.name] = { name: sp.name, s: {}, summe: 0 });
         g.s[l.serie] = (g.s[l.serie] || 0) + (Number(sp.gesamtpunkte) || 0);
         g.summe += Number(sp.gesamtpunkte) || 0;
+        if (sp.gewonnen != null && sp.verloren != null) {
+          (g.gv || (g.gv = {}))[l.serie] = { g: Number(sp.gewonnen) || 0, v: Number(sp.verloren) || 0 };
+          mitGv = true;
+        }
       });
     });
     const serien = [...new Set(listen.map(l => String(l.serie)))].sort();
     const rang = Object.values(gesamt).sort((a, b) => b.summe - a.summe || a.name.localeCompare(b.name, 'de'));
     let html = '<h3 style="font-size:15px;margin:0 0 6px;">Wertung</h3><table><tr><th class="r">Platz</th><th>Name</th>' +
-      serien.map(s => `<th class="r">Serie ${esc(s)}</th>`).join('') + '<th class="r">Gesamt</th></tr>';
+      serien.map(s => `<th class="r">Serie ${esc(s)}</th>` + (mitGv ? '<th class="r" title="gewonnene / verlorene Spiele">gew./verl.</th>' : '')).join('') + '<th class="r">Gesamt</th></tr>';
     let letzter = null, platz = 0;
     rang.forEach((g, i) => {
       if (g.summe !== letzter) { platz = i + 1; letzter = g.summe; }
       html += `<tr><td class="r">${platz}.</td><td>${esc(g.name)}</td>` +
-        serien.map(s => `<td class="r">${g.s[s] ?? '–'}</td>`).join('') +
+        serien.map(s => `<td class="r">${g.s[s] ?? '–'}</td>` +
+          (mitGv ? `<td class="r">${g.gv && g.gv[s] ? `${g.gv[s].g} / ${g.gv[s].v}` : '–'}</td>` : '')).join('') +
         `<td class="r"><b>${g.summe}</b></td></tr>`;
     });
     html += '</table>';

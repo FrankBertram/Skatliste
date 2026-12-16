@@ -4290,7 +4290,10 @@ async function saveSerieToFirestore() {
     const gesamtCell = document.getElementById(`gesamt-p${i+1}`);
     spieler.push({
       name: spielerNamen[i],
-      gesamtpunkte: parseInt(gesamtCell?.textContent) || 0
+      gesamtpunkte: parseInt(gesamtCell?.textContent) || 0,
+      // Anzahl gewonnener/verlorener Spiele (Statistik in Spieltag-App/Spielleiter-Seite)
+      gewonnen: parseInt(document.getElementById(`gew-p${i+1}`)?.textContent) || 0,
+      verloren: parseInt(document.getElementById(`verl-p${i+1}`)?.textContent) || 0
     });
   }
 
