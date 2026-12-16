@@ -15,6 +15,7 @@
 <style>
   @page { size: A4 portrait; margin: 6mm 6mm 5mm 10mm; }
   html, body { margin: 0; padding: 0; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; color-adjust: exact; }
   body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #e9e9e9; }
 
   /* Bedienleiste (nicht im Druck) */
@@ -55,7 +56,10 @@
   th.senkzelle { vertical-align: bottom !important; text-align: left !important; padding: 0.6mm 0 0.8mm 0.4mm !important; }
   .gw-werte { font-size: 7.5pt; line-height: 1.05; text-align: left; }
   td.nr { font-size: 8pt; text-align: left; padding-left: 1mm !important; }
-  td.geber { background: #d4d4d4; }
+  /* Geberfeld: 4er = Geber spielt nicht mit → kräftig grau (nichts eintragen);
+     3er = Geber spielt mit → nur leicht grau als Hinweis */
+  td.geber { background: #a8a8a8; }
+  table.liste.dreier td.geber { background: #e6e6e6; }
   td.grau { background: #c8c8c8; }
   td.label { font-size: 8pt; text-align: left; padding-left: 1mm !important; white-space: nowrap; }
   td.label b { font-size: 9pt; }
@@ -73,7 +77,7 @@
   <label>Tisch <select id="w-n"><option value="4">4er-Liste</option><option value="3">3er-Liste</option></select></label>
   <label>Spiele <select id="w-spiele"></select></label>
   <button id="w-drucken">🖨 Drucken</button>
-  <span class="hinweis">Im Druckdialog „A4“, „Hochformat“ und Skalierung 100 % (bzw. „Tatsächliche Größe“) wählen, Kopf-/Fußzeilen aus.</span>
+  <span class="hinweis">Im Druckdialog „A4“, „Hochformat“, Skalierung 100 % (bzw. „Tatsächliche Größe“), Kopf-/Fußzeilen aus und – falls angeboten – „Hintergrundgrafiken“ an.</span>
 </div>
 
 <div id="seiten"></div>
@@ -128,7 +132,7 @@ function spaltenGruppe() {
 
 function kopfZeilen() {
   const namen = Array.from({ length: n }, (_, i) =>
-    `<th colspan="3" style="vertical-align:top; text-align:center; font-size:7.5pt; padding-top:0.6mm;">${i === 0 ? 'Name (Listenführer):' : 'Name:'}</th>`).join('');
+    `<th colspan="3" rowspan="2" style="vertical-align:top; text-align:center; font-size:7.5pt; padding-top:0.6mm;">${i === 0 ? 'Name (Listenführer):' : 'Name:'}</th>`).join('');
   const plaetze = Array.from({ length: n }, (_, i) =>
     `<th style="font-size:8.5pt;">Platz ${i + 1}</th><th class="senkzelle"><span class="senk">gew.</span></th><th class="senkzelle"><span class="senk">verl.</span></th>`).join('');
   const stufen = ['Handspiel', 'Schneider', 'Schneider ang.', 'Schwarz', 'Schwarz ang.', 'offen']
@@ -212,7 +216,7 @@ function zeichnen() {
   const zeileFuss = 5.6;
   const fuss = 8 * zeileFuss + (zeileFuss + 1.5) + 2 * 2;
   const seitenHtml = [];
-  const tabelle = (inhalt) => `<table class="liste">${spaltenGruppe()}<thead>${kopfZeilen()}</thead><tbody>${inhalt}</tbody></table>`;
+  const tabelle = (inhalt) => `<table class="liste${n === 3 ? ' dreier' : ''}">${spaltenGruppe()}<thead>${kopfZeilen()}</thead><tbody>${inhalt}</tbody></table>`;
 
   if (spiele === 48) {
     // Seite 1: Spiele 1–28 + Übertrag; Seite 2: Übertrag + 29–48 + Abrechnung
