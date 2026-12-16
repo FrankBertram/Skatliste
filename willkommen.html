@@ -9,8 +9,9 @@
   <meta property="og:description" content="Spiele am Tablet eintragen – die Liste rechnet Spielwerte, Punkte und Abreizgeld automatisch.">
   <meta property="og:image" content="landing/beispielliste.png">
   <meta property="og:type" content="website">
-  <link rel="icon" type="image/png" href="Skat.png">
-  <link rel="apple-touch-icon" href="Skat.png">
+  <link rel="icon" type="image/svg+xml" href="skatlisten_logo.svg">
+  <link rel="icon" type="image/png" sizes="192x192" href="skatlisten_logo_192.png">
+  <link rel="apple-touch-icon" href="skatlisten_logo_512.png">
   <style>
     /* Landingpage für skatlisten.de – bewusst ohne externe Schriften/Skripte (Datenschutz, schnell) */
     :root {
@@ -143,6 +144,18 @@
       border-radius: 14px; overflow: hidden; background: #fff;
       box-shadow: 0 16px 40px rgba(0,0,0,0.14); border: 1px solid #e3e7e5;
     }
+    /* Handy-Rahmen (Querformat) um den Handy-Screenshot */
+    .handy {
+      background: #1d2327; border-radius: 30px; padding: 10px 22px;
+      box-shadow: 0 20px 44px rgba(0,0,0,0.28), inset 0 0 0 2px #3a434a;
+      position: relative;
+    }
+    .handy::before { /* Kamera */
+      content: ""; position: absolute; left: 8px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px;
+      border-radius: 50%; background: #3a434a;
+    }
+    .handy img { border-radius: 8px; background: #fff; }
+    @media (max-width: 600px) { .handy { padding: 6px 14px; border-radius: 20px; } .handy::before { left: 4px; } }
     ul.haken { list-style: none; padding: 0; margin: 0; }
     ul.haken li { padding-left: 30px; position: relative; margin: 8px 0; }
     ul.haken li::before {
@@ -199,7 +212,7 @@
 
 <header class="kopf">
   <div class="inhalt">
-    <a class="marke" href="#top"><img src="Skat.png" alt=""><span>skat<b>listen</b>.de</span></a>
+    <a class="marke" href="#top"><img src="skatlisten_logo.svg" alt=""><span>skat<b>listen</b>.de</span></a>
     <nav>
       <a class="nur-breit" href="#funktionen">Funktionen</a>
       <a class="nur-breit" href="#ablauf">Ablauf</a>
@@ -329,6 +342,20 @@
             <li>Platzierung am Tisch läuft während des Spiels mit</li>
             <li>Serien mit 36 oder 48 Spielen</li>
             <li>Abreizgeld nach Ihrer Vereinsstaffel</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="zweispaltig">
+        <div class="handy"><img src="landing/handy.png" width="1688" height="780" loading="lazy"
+             alt="Skatliste auf dem Handy im Querformat mit Vornamen, kompakten Spalten und rundem Knopf für den nächsten Spieleintrag"></div>
+        <div>
+          <h3>Auch auf dem Handy</h3>
+          <p>Kein Tablet zur Hand? Die Liste passt sich dem Handy im Querformat an – alles bleibt gut lesbar und mit dem Daumen bedienbar.</p>
+          <ul class="haken">
+            <li>Kompakte Spalten, große Zahlen</li>
+            <li>Vornamen auf den Knöpfen, bei gleichen Vornamen mit Kürzel</li>
+            <li>Runder Knopf „+“ für den nächsten Eintrag, mit Spielnummer und Geber</li>
           </ul>
         </div>
       </div>
