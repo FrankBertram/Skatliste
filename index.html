@@ -507,7 +507,7 @@
     #fab-neu { display: none; }
     body.mobile-compact-header #fab-neu.aktiv {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
-      position: fixed; right: max(env(safe-area-inset-right), 12px); bottom: max(env(safe-area-inset-bottom), 12px);
+      position: fixed; left: max(env(safe-area-inset-left), 12px); bottom: max(env(safe-area-inset-bottom), 12px);
       z-index: 50; min-width: 96px; max-width: 150px; height: 58px; border-radius: 29px; padding: 0 12px; margin: 0;
       background: #fff6c8; border: 2px solid #f39c12; color: #222; cursor: pointer;
       box-shadow: 0 3px 10px rgba(0,0,0,0.3); font-family: Arial, sans-serif;
@@ -2141,11 +2141,11 @@ function oeffneCentTarifAuswahl(btn) {
   fertig.style.alignSelf = 'flex-end';
   pop.appendChild(fertig);
   document.body.appendChild(pop);
-  // rechts über dem Button platzieren (innerhalb des Fensters)
-  const r = btn.getBoundingClientRect();
-  const pw = pop.offsetWidth, ph = pop.offsetHeight;
-  pop.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw)) + 'px';
-  pop.style.top  = Math.max(8, r.top - ph - 8) + 'px';
+  // mittig im Bildschirm (fixed; das Popup hängt am body und ist daher mitskaliert –
+  // deshalb über den sichtbaren Bereich zentrieren)
+  pop.style.left = '50%';
+  pop.style.top = '50%';
+  pop.style.transform = 'translate(-50%, -50%)';
 }
 
 function closeSpielDialog() {
@@ -4812,7 +4812,8 @@ function resizeSpielDaten(kartenAnzahl) {
     });
   }
   console.log(`spielDaten: ${spielDaten.length} Zeilen, letzte nr: ${spielDaten[spielDaten.length-1]?.nr}`);
-  fillTable();
+  // Beim Laden des Spielstands ist die Tabelle noch nicht aufgebaut – dann zeichnet der Aufrufer später
+  if (document.getElementById('sum-p1')) fillTable();
 }
 
 function onKartenChange() {
@@ -4941,7 +4942,8 @@ function applyDayConfig() {
   }
 }
 
-function updateKartenAuswahl() {
+// wunsch: gespeicherte Spielanzahl (beim Laden), sonst Standard = kleinerer Wert
+function updateKartenAuswahl(wunsch) {
   const container = document.getElementById("karten-auswahl");
   const ist3er = (spielerAnzahl === 3);
   const vereinMode = isVereinParamActive() ? getVereinsMode() : null;
@@ -4966,9 +4968,10 @@ function updateKartenAuswahl() {
   const wert1 = ist3er ? 27 : 36;
   const wert2 = ist3er ? 36 : 48;
 
+  const gewaehlt = (Number(wunsch) === wert2) ? wert2 : wert1;
   container.innerHTML = `
-    <label class="radio-label"><input type="radio" name="karten" value="${wert1}" checked>${wert1}</label>
-    <label class="radio-label"><input type="radio" name="karten" value="${wert2}">${wert2}</label>
+    <label class="radio-label"><input type="radio" name="karten" value="${wert1}"${gewaehlt === wert1 ? ' checked' : ''}>${wert1}</label>
+    <label class="radio-label"><input type="radio" name="karten" value="${wert2}"${gewaehlt === wert2 ? ' checked' : ''}>${wert2}</label>
   `;
 
   // Event-Listener für neue Radio-Buttons
@@ -4976,8 +4979,9 @@ function updateKartenAuswahl() {
     r.addEventListener('change', onKartenChange);
   });
 
-  // spielDaten auf neuen Standard anpassen
-  resizeSpielDaten(wert1);
+  // spielDaten auf gewählte Anzahl anpassen (beim Laden die gespeicherte –
+  // sonst würden bei 48 Spielen die Spiele 37–48 abgeschnitten)
+  resizeSpielDaten(gewaehlt);
 }
 
 function updateCopyright() {
@@ -5115,7 +5119,7 @@ function _applyState(state) {
   const tischSelect = document.getElementById('tisch-auswahl');
   if (tischSelect && state.tisch) tischSelect.value = state.tisch;
 
-  updateKartenAuswahl();
+  updateKartenAuswahl(state.karten);
   if (state.karten) {
     const kartenRadio = document.querySelector(`input[name="karten"][value="${state.karten}"]`);
     if (kartenRadio) kartenRadio.checked = true;
@@ -5132,7 +5136,7 @@ function loadState() {
           _applyState(JSON.parse(json));
           resolve(true);
           return;
-        } catch (e) { /* weiter zu IDB */ }
+        } catch (e) { console.warn('loadState (localStorage):', e); /* weiter zu IDB */ }
       }
     }
     // 2. Versuch: IndexedDB (Fallback für iOS file://)
@@ -5142,7 +5146,7 @@ function loadState() {
           _applyState(JSON.parse(json));
           resolve(true);
           return;
-        } catch (e) { /* leer starten */ }
+        } catch (e) { console.warn('loadState (IndexedDB):', e); /* leer starten */ }
       }
       resolve(false);
     }).catch(() => resolve(false));
