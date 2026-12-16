@@ -2159,6 +2159,20 @@ function _fitVornamen() {
   });
 }
 
+// Namensknöpfe im Kopf: am Handy nur Vorname (bei gleichen Vornamen + Kürzel), sonst voller Name.
+// Auch nach dem Zurücksetzen des Knopfs (Auswahlliste/Eingabefeld geschlossen) aufrufen –
+// solange die Liste offen ist, hängt der Knopf nicht im Container.
+function _aktualisiereKopfKnoepfe() {
+  const compact = document.body.classList.contains('mobile-compact-header');
+  for (let i = 1; i <= spielerAnzahl; i++) {
+    const kb = document.querySelector(`#player-btn-container-${i} > button`);
+    if (!kb) continue;
+    const voll = spielerNamen[i-1] || `Spieler ${i}`;
+    kb.textContent = compact ? (_dialogKurzname(i-1) || voll) : voll;
+    kb.title = voll;
+  }
+}
+
 function updatePlayerNamesInTable() {
   const n = spielerAnzahl;
   const compact = document.body.classList.contains('mobile-compact-header');
@@ -2179,14 +2193,7 @@ function updatePlayerNamesInTable() {
     }
   }
   if (!compact) requestAnimationFrame(_fitVornamen);
-  // Namensknöpfe im Kopf: am Handy nur Vorname (bei gleichen Vornamen + Kürzel), sonst voller Name
-  for (let i = 1; i <= n; i++) {
-    const kb = document.querySelector(`#player-btn-container-${i} > button`);
-    if (!kb) continue;
-    const voll = spielerNamen[i-1] || `Spieler ${i}`;
-    kb.textContent = compact ? (_dialogKurzname(i-1) || voll) : voll;
-    kb.title = voll;
-  }
+  _aktualisiereKopfKnoepfe();
   // Button "neuer Spieleintrag" aktualisieren
   const btn = document.querySelector(".neuer-eintrag-btn");
   if (btn) {
@@ -3600,6 +3607,7 @@ function _privatNamenEingabe(pos, container, btn) {
     if (input.parentNode) container.removeChild(input);
     if (dl.parentNode) container.removeChild(dl);
     if (!container.contains(btn)) container.appendChild(btn);
+    _aktualisiereKopfKnoepfe();
   };
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); schliessen(true); }
@@ -3715,6 +3723,7 @@ function generatePlayerNameButtons() {
         if (select.parentNode) container.removeChild(select);
         if (gastInput.parentNode) container.removeChild(gastInput);
         if (!container.contains(btn)) container.appendChild(btn);
+        _aktualisiereKopfKnoepfe();
       };
 
       // Bei Namens-Konflikt: Tausch anbieten. Rückgabe true = übernommen (Aufrufer
