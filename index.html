@@ -501,6 +501,9 @@
     body.mobile-compact-header #skat-table tfoot td { white-space: nowrap; }
     /* „Wer zahlt an wen“ (Cent-Skat) muss umbrechen, sonst wird die Tabelle sehr breit */
     body.mobile-compact-header #skat-table #cent-zahlungen { white-space: normal !important; }
+    /* je Zahlung eine Zeile (3er-Tisch höchstens 2, 4er-Tisch höchstens 3 Zeilen) */
+    body.mobile-compact-header #cent-zahlungen .cent-zahlung { display: block; white-space: nowrap; }
+    body.mobile-compact-header #cent-zahlungen .cent-trenner { display: none; }
     #fab-neu { display: none; }
     body.mobile-compact-header #fab-neu.aktiv {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -2095,7 +2098,10 @@ function aktualisiereCentSkat(n, punkteSummen, gewinnZaehler, verlustZaehler, gM
     if (empf[e].c === 0) e++;
   }
   const zEl = document.getElementById('cent-zahlungen');
-  if (zEl) zEl.innerHTML = zeilen.length ? zeilen.join(' &nbsp;·&nbsp; ') : '—';
+  // jede Zahlung in einem eigenen span: am Handy je Zahlung eine Zeile (CSS), sonst mit " · " nebeneinander
+  if (zEl) zEl.innerHTML = zeilen.length
+    ? zeilen.map(t => `<span class="cent-zahlung">${t}</span>`).join('<span class="cent-trenner"> &nbsp;·&nbsp; </span>')
+    : '—';
 }
 
 
