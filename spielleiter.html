@@ -63,6 +63,17 @@
 
   <div class="card zeile" id="links" style="gap:14px; font-size:14px;"></div>
 
+  <div class="card" id="karte-papier">
+    <h2>🖨 Papierlisten drucken</h2>
+    <div class="status" style="margin-bottom:8px;">Leere Spielzettel auf DIN A4 hoch – als Ersatz, falls ein Tablet ausfällt.
+      Bei 48 Spielen zwei Seiten (Spiele 1–28 mit Übertrag, Seite 2 ab Spiel 29).</div>
+    <div class="zeile">
+      <select id="papier-n"><option value="4">4er-Liste</option><option value="3">3er-Liste</option></select>
+      <select id="papier-spiele"></select>
+      <button id="papier-oeffnen">Druckansicht öffnen</button>
+    </div>
+  </div>
+
   <div class="card">
     <h2>Anmeldung</h2>
     <div class="zeile">
@@ -221,6 +232,21 @@
     location.href = `mailto:${ADMIN_EMAIL}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(text)}`;
   };
   $('verein-auswahl').onchange = e => setzeVerein(e.target.value);
+
+  // ── Papierlisten (druckliste.html) ──
+  const PAPIER_SPIELE = { 4: [24, 36, 48], 3: [18, 27, 36] };
+  function papierSpieleFuellen() {
+    const n = $('papier-n').value;
+    $('papier-spiele').innerHTML = PAPIER_SPIELE[n].map(s => `<option value="${s}">${s} Spiele</option>`).join('');
+    $('papier-spiele').value = String(PAPIER_SPIELE[n][1]);
+  }
+  $('papier-n').onchange = papierSpieleFuellen;
+  papierSpieleFuellen();
+  $('papier-oeffnen').onclick = () => {
+    const w = (new URLSearchParams(location.search).get('verein') || '').toLowerCase();
+    const vid = verein || (VEREINE[w] ? w : 'sinthern');
+    window.open(`druckliste.html?verein=${vid}&n=${$('papier-n').value}&spiele=${$('papier-spiele').value}`, '_blank', 'noopener');
+  };
 
   async function zeigeVereine() {
     const zeilen = [];

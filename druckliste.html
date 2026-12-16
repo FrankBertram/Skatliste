@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Papierliste drucken</title>
+<link rel="icon" type="image/png" href="Skat.png">
+<!--
+  Leere Skatliste (Spielzettel) zum Ausdrucken auf DIN A4 hoch – Nachbau der Excel-Vorlage
+  "Sintherner_Skat.xlsm" (Blätter "3er Liste" / "4er Liste").
+  Aufruf: druckliste.html?verein=sinthern|garching|boore&n=3|4&spiele=24|36|48 (3er: 18|27|36)
+  Bei 48 Spielen: Seite 1 = Spiele 1–28 + Übertrag, Seite 2 = Übertrag + Spiele 29–48 + Abrechnung.
+-->
+<style>
+  @page { size: A4 portrait; margin: 6mm 6mm 5mm 10mm; }
+  html, body { margin: 0; padding: 0; }
+  body { font-family: Arial, Helvetica, sans-serif; color: #000; background: #e9e9e9; }
+
+  /* Bedienleiste (nicht im Druck) */
+  .leiste { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+            padding: 10px 14px; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.15); font-size: 15px; }
+  .leiste select { font-size: 15px; padding: 4px 8px; }
+  .leiste button { font-size: 15px; padding: 7px 16px; border: none; border-radius: 6px; background: #1976d2; color: #fff; cursor: pointer; }
+  .leiste .hinweis { font-size: 12px; color: #666; }
+
+  /* Seite: 194 × 286 mm Nutzfläche */
+  .seite { width: 194mm; height: 286mm; margin: 8mm auto; background: #fff; box-shadow: 0 2px 8px rgba(0,0,0,.2);
+           padding: 0; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; }
+  @media print {
+    body { background: #fff; }
+    .leiste { display: none; }
+    .seite { margin: 0; box-shadow: none; page-break-after: always; break-after: page; }
+    .seite:last-child { page-break-after: auto; break-after: auto; }
+  }
+
+  /* Kopf */
+  .kopf { display: flex; align-items: flex-end; gap: 3mm; height: 11mm; margin-bottom: 1.5mm; }
+  .kopf img { height: 10mm; width: auto; }
+  .kopf .verein { font-weight: bold; font-size: 11pt; flex: 1; align-self: center; white-space: nowrap; line-height: 1.15; }
+  .kopf .verein small { display: block; font-weight: normal; font-size: 8pt; color: #333; }
+  .kopf .feld { display: flex; align-items: center; gap: 1.5mm; font-size: 10pt; }
+  .kopf .box { border: 0.3mm solid #000; height: 6mm; }
+  .kopf .seitenzahl { font-size: 8pt; color: #444; align-self: center; }
+
+  /* Rahmen ohne border-collapse: jede Zelle zeichnet rechts + unten, die Tabelle links + oben.
+     (Mit border-collapse ließen Druckvorschau/Drucker die Linien an gedrehten Kopfzellen weg.) */
+  table.liste { border-collapse: separate; border-spacing: 0; table-layout: fixed; width: 193.5mm;
+                border-left: 0.35mm solid #000; border-top: 0.35mm solid #000; }
+  table.liste td, table.liste th { border: 0; border-right: 0.35mm solid #000; border-bottom: 0.35mm solid #000;
+                padding: 0; font-weight: normal; overflow: hidden; }
+  table.liste th { font-size: 8pt; text-align: center; vertical-align: middle; }
+  .senk { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block;
+          font-size: 8pt; line-height: 1; text-align: left; }
+  th.senkzelle { vertical-align: bottom !important; text-align: left !important; padding: 0.6mm 0 0.8mm 0.4mm !important; }
+  .gw-werte { font-size: 7.5pt; line-height: 1.05; text-align: left; }
+  td.nr { font-size: 8pt; text-align: left; padding-left: 1mm !important; }
+  td.geber { background: #d4d4d4; }
+  td.grau { background: #c8c8c8; }
+  td.label { font-size: 8pt; text-align: left; padding-left: 1mm !important; white-space: nowrap; }
+  td.label b { font-size: 9pt; }
+  td.label small { font-size: 6.5pt; }
+  tr.dick > td { border-top: 0.45mm solid #000; }
+  .abstand td { border-right: none !important; height: 2mm; }
+  .kaestchen { display: inline-block; border: 0.3mm solid #000; padding: 0 1.5mm; margin: 0 1mm; font-size: 8pt; }
+  .summenbox { display: inline-block; border: 0.3mm solid #000; width: 18mm; height: 4.5mm; vertical-align: middle; margin-left: 2mm; }
+</style>
+</head>
+<body>
+
+<div class="leiste">
+  <label>Verein <select id="w-verein"></select></label>
+  <label>Tisch <select id="w-n"><option value="4">4er-Liste</option><option value="3">3er-Liste</option></select></label>
+  <label>Spiele <select id="w-spiele"></select></label>
+  <button id="w-drucken">🖨 Drucken</button>
+  <span class="hinweis">Im Druckdialog „A4“, „Hochformat“ und Skalierung 100 % (bzw. „Tatsächliche Größe“) wählen, Kopf-/Fußzeilen aus.</span>
+</div>
+
+<div id="seiten"></div>
+
+<script>
+// Vereinsregeln für die Abrechnungszeilen (wie in index.html)
+const VEREINE = {
+  sinthern: { name: '1. Sintherner Skatclub 1992 e.V.', logo: 'Skat.png', code: true,
+              qr: 'qr_sinthern.png',   // aus der Excel-Vorlage: https://www.skatlisten.de/sinthern
+              startgeld: 'Startgeld / Einsatz: <span class="kaestchen">3,- €</span><span class="kaestchen">10,- €</span><span class="kaestchen">0,- €</span>',
+              abreiz: 'verlorene Spiele <small>(1-3 = 0,50 €, ab 4 = 1,00 €)</small>',
+              eingepasst: 'eingepasste Spiele <small>(0,50 €)</small>' },
+  garching: { name: 'Skatfreunde Garching', logo: 'logo_garching.jpg', code: true,
+              startgeld: 'Startgeld: <span class="kaestchen">3,- €</span><span class="kaestchen">0,- €</span>',
+              abreiz: 'verlorene Spiele <small>(1-3 = 0,50 €, 4-6 = 1,00 €, ab 7 = 2,00 €)</small>',
+              eingepasst: 'eingepasste Spiele <small>(kostenlos)</small>' },
+  boore:    { name: 'de vier Boore', logo: 'devierboore.png', code: true,
+              startgeld: 'Rangzahlung <small>(Platz 1-4: 0 / 1 / 2 / 3 €, + 4 € je gefehltem Abend)</small>',
+              abreiz: 'verlorene Spiele <small>(1-2 = 0,50 €, 3-4 = 1,00 €, 5-6 = 1,50 €, ab 7 = 2,00 €)</small>',
+              eingepasst: 'eingepasste Spiele <small>(0,50 €)</small>' }
+};
+const SPIELE = { 4: [24, 36, 48], 3: [18, 27, 36] };
+
+// Spaltenbreiten in mm (Summe 194)
+const LINKS = [6, 11, 5, 5, 5, 5, 5, 5, 5, 5, 8, 8];   // Nr, Grundwert, mit, ohne, 6 Gewinnstufen, +, -
+const E_BREITE = 5;
+const GEW = 5, VERL = 5;
+
+const $ = id => document.getElementById(id);
+const par = new URLSearchParams(location.search);
+let verein = VEREINE[par.get('verein')] ? par.get('verein') : 'sinthern';
+let n = par.get('n') === '3' ? 3 : 4;
+let spiele = Number(par.get('spiele'));
+
+function auswahlFuellen() {
+  $('w-verein').innerHTML = Object.entries(VEREINE).map(([id, v]) => `<option value="${id}">${v.name}</option>`).join('');
+  $('w-verein').value = verein;
+  $('w-n').value = String(n);
+  if (!SPIELE[n].includes(spiele)) spiele = SPIELE[n][1];
+  $('w-spiele').innerHTML = SPIELE[n].map(s => `<option value="${s}">${s} Spiele</option>`).join('');
+  $('w-spiele').value = String(spiele);
+}
+
+function spaltenGruppe() {
+  const linksSumme = LINKS.reduce((a, b) => a + b, 0);
+  const platz = (194 - linksSumme - E_BREITE) / n - GEW - VERL;
+  const cols = [...LINKS];
+  for (let i = 0; i < n; i++) cols.push(platz, GEW, VERL);
+  cols.push(E_BREITE);
+  return '<colgroup>' + cols.map(w => `<col style="width:${w.toFixed(2)}mm">`).join('') + '</colgroup>';
+}
+
+function kopfZeilen() {
+  const namen = Array.from({ length: n }, (_, i) =>
+    `<th colspan="3" style="vertical-align:top; text-align:center; font-size:7.5pt; padding-top:0.6mm;">${i === 0 ? 'Name (Listenführer):' : 'Name:'}</th>`).join('');
+  const plaetze = Array.from({ length: n }, (_, i) =>
+    `<th style="font-size:8.5pt;">Platz ${i + 1}</th><th class="senkzelle"><span class="senk">gew.</span></th><th class="senkzelle"><span class="senk">verl.</span></th>`).join('');
+  const stufen = ['Handspiel', 'Schneider', 'Schneider ang.', 'Schwarz', 'Schwarz ang.', 'offen']
+    .map(t => `<th rowspan="2" class="senkzelle"><span class="senk">${t}</span></th>`).join('');
+  return `
+    <tr style="height:5mm">
+      <th rowspan="3" class="senkzelle"><span class="senk">Lfd. Nr. der Spiele</span></th>
+      <th rowspan="3" class="senkzelle" style="padding-left:0.6mm !important;">
+        <div style="display:flex; align-items:flex-end; gap:0.4mm;">
+          <div class="gw-werte">9<br>10<br>11<br>12<br>23<br>24</div><span class="senk">Grundwerte</span>
+        </div></th>
+      <th rowspan="3" class="senkzelle"><span class="senk">mit Spitzen</span></th>
+      <th rowspan="3" class="senkzelle"><span class="senk">ohne Spitzen</span></th>
+      <th colspan="6" style="font-size:8.5pt;">Gewinnstufen</th>
+      <th colspan="2" rowspan="2" style="font-size:8.5pt;">Spiel-<br>werte</th>
+      ${namen}
+      <th rowspan="3" class="senkzelle"><span class="senk">eingepasste Spiele</span></th>
+    </tr>
+    <tr style="height:19mm">${stufen}</tr>
+    <tr style="height:8mm"><th style="font-size:10pt;">+</th><th style="font-size:10pt;">-</th>${plaetze}</tr>`;
+}
+
+// Spielzeile: Geber-Spalte grau (Spiel 1 → Platz 1 …), dicke Linie nach jeder Runde
+function spielZeile(nr, h) {
+  const geber = (nr - 1) % n;
+  let z = `<tr style="height:${h}mm"${(nr - 1) % n === 0 && nr > 1 ? ' class="dick"' : ''}><td class="nr">${nr}</td>`;
+  z += '<td></td>'.repeat(LINKS.length - 1);
+  for (let i = 0; i < n; i++) {
+    const g = i === geber ? ' class="geber"' : '';
+    z += `<td${g}></td><td${g}></td><td${g}></td>`;
+  }
+  return z + '<td></td></tr>';
+}
+
+function uebertragZeile(text, h) {
+  let z = `<tr style="height:${h}mm" class="dick"><td class="label" colspan="${LINKS.length}"><b>${text}</b></td>`;
+  for (let i = 0; i < n; i++) z += '<td></td><td></td><td></td>';
+  return z + '<td></td></tr>';
+}
+
+function abrechnung(h) {
+  const v = VEREINE[verein];
+  const faktor = n === 4 ? 30 : 40;
+  const L = LINKS.length;
+  const pz = (muster) => Array.from({ length: n }, () => muster).join('');
+  let z = '';
+  z += `<tr style="height:${h}mm" class="dick"><td class="label" colspan="${L}"><b>A) Spielpunkte:</b></td>${pz('<td></td><td></td><td></td>')}<td></td></tr>`;
+  z += `<tr style="height:${h}mm"><td class="label" colspan="${L}">+ (gewonnene Spiele - verlorene Spiele) x 50</td>${pz('<td></td><td></td><td></td>')}<td class="grau"></td></tr>`;
+  z += `<tr style="height:${h}mm"><td class="label" colspan="${L}">+ verlorene Spiele der Gegenspieler x ${faktor}</td>${pz('<td></td><td></td><td class="grau"></td>')}<td class="grau"></td></tr>`;
+  z += `<tr style="height:${h}mm"><td class="label" colspan="${L}"><b>B) Gesamtpunkte = Endergebnis:</b></td>${pz('<td></td><td class="grau" colspan="2"></td>')}<td class="grau"></td></tr>`;
+  z += `<tr class="abstand"><td colspan="${L + 3 * n + 1}"></td></tr>`;
+  // QR-Code (falls vorhanden) rechts im Beschriftungsbereich über die Zeilen 2–4, wie in der Excel-Vorlage
+  const geld = (inhalt, dick, qrZelle) => {
+    const breit = (v.qr && qrZelle !== undefined) ? L - 2 : L;
+    return `<tr style="height:${h}mm"${dick ? ' class="dick"' : ''}><td class="label" colspan="${breit}"${breit < L ? ' style="border-right:none"' : ''}>${inhalt}</td>` +
+      (qrZelle || '') + `${pz('<td colspan="3"></td>')}<td class="grau"></td></tr>`;
+  };
+  const qr = v.qr ? `<td colspan="2" rowspan="3" style="border-left:none; text-align:center; vertical-align:middle;">` +
+    `<img src="${v.qr}" alt="QR-Code" style="height:${Math.min(3 * h - 1, 15).toFixed(1)}mm; width:auto; display:block; margin:0 auto;"></td>` : undefined;
+  z += geld(v.startgeld, true) + geld(v.abreiz, false, qr) + geld(v.eingepasst, false, '') + geld('<b>Summe:</b><span class="summenbox"></span>', false, '');
+  z += `<tr class="abstand"><td colspan="${L + 3 * n + 1}"></td></tr>`;
+  z += `<tr style="height:${h + 1.5}mm" class="dick"><td class="label" colspan="${L}">digital geprüft: <span class="kaestchen">ja</span><span class="kaestchen">nein</span>
+        <span style="float:right; padding-right:1.5mm;">Unterschriften:</span></td>${pz('<td colspan="3"></td>')}<td class="grau"></td></tr>`;
+  return z;
+}
+
+function kopf(seite, seiten) {
+  const v = VEREINE[verein];
+  const feld = (t, w) => `<div class="feld">${t}<span class="box" style="width:${w}mm"></span></div>`;
+  return `<div class="kopf">
+    <img src="${v.logo}" alt="" onerror="this.onerror=null;this.src='Skat.png'">
+    <div class="verein">${v.name}<small>${n}er Liste · ${spiele} Spiele</small></div>
+    ${feld('Serie:', 7)}${feld('Tisch:', 7)}${v.code ? feld('Code:', 14) : ''}${feld('Datum:', 22)}
+    ${seiten > 1 ? `<div class="seitenzahl">Seite ${seite}/${seiten}</div>` : ''}
+  </div>`;
+}
+
+// Höhen (mm): Seite 286, Kopf 12.5, Tabellenkopf 32, Abrechnung 4 + 4 + 1 Zeilen + 2 Abstände
+function zeichnen() {
+  const L = 286 - 12.5 - 32 - 5;     // Platz für Spielzeilen (+ Abrechnung), 5 mm Reserve für Rahmen/Rundung
+  const zeileFuss = 5.6;
+  const fuss = 8 * zeileFuss + (zeileFuss + 1.5) + 2 * 2;
+  const seitenHtml = [];
+  const tabelle = (inhalt) => `<table class="liste">${spaltenGruppe()}<thead>${kopfZeilen()}</thead><tbody>${inhalt}</tbody></table>`;
+
+  if (spiele === 48) {
+    // Seite 1: Spiele 1–28 + Übertrag; Seite 2: Übertrag + 29–48 + Abrechnung
+    const h1 = Math.min(8, (L - 6) / 28);
+    const h2 = Math.min(8, (L - fuss - 6) / 20);
+    const h = Math.min(h1, h2);
+    let s1 = '';
+    for (let nr = 1; nr <= 28; nr++) s1 += spielZeile(nr, h);
+    s1 += uebertragZeile('Übertrag (Summe Spiele 1–28):', 6);
+    let s2 = uebertragZeile('Übertrag von Seite 1:', 6);
+    for (let nr = 29; nr <= 48; nr++) s2 += spielZeile(nr, h);
+    s2 += abrechnung(zeileFuss);
+    seitenHtml.push(kopf(1, 2) + tabelle(s1), kopf(2, 2) + tabelle(s2));
+  } else {
+    const h = Math.min(8, (L - fuss) / spiele);
+    let s = '';
+    for (let nr = 1; nr <= spiele; nr++) s += spielZeile(nr, h);
+    s += abrechnung(zeileFuss);
+    seitenHtml.push(kopf(1, 1) + tabelle(s));
+  }
+  $('seiten').innerHTML = seitenHtml.map(x => `<div class="seite">${x}</div>`).join('');
+  document.title = `Papierliste ${n}er ${spiele} Spiele – ${VEREINE[verein].name}`;
+  history.replaceState(null, '', `?verein=${verein}&n=${n}&spiele=${spiele}`);
+}
+
+$('w-verein').onchange = e => { verein = e.target.value; zeichnen(); };
+$('w-n').onchange = e => { n = Number(e.target.value); spiele = SPIELE[n][1]; auswahlFuellen(); zeichnen(); };
+$('w-spiele').onchange = e => { spiele = Number(e.target.value); zeichnen(); };
+$('w-drucken').onclick = () => window.print();
+
+auswahlFuellen();
+zeichnen();
+</script>
+</body>
+</html>
