@@ -448,6 +448,53 @@
       font-size: 12px !important;
       padding: 2px !important;
     }
+    /* Handy-Ansicht: Buben + Gewinnstufen in einer Spalte "Spiel" (z. B. "m2 Hd Sn"),
+       die 7 Einzelspalten (ohne Spitzen, Hd … Of) werden ausgeblendet (PDF: volle Spalten). */
+    .sp-kurz { display: none; }
+    body.mobile-compact-header #skat-table .sp-voll { display: none; }
+    body.mobile-compact-header #skat-table .sp-kurz { display: inline; font-size: 11px; white-space: normal; line-height: 1.15; }
+    body.mobile-compact-header #game-rows tr.data-row > td:nth-child(n+4):nth-child(-n+10) { display: none; }
+    body.mobile-compact-header #skat-table thead th.spiel-header {
+      text-align: center !important;
+      vertical-align: middle !important;
+      font-size: 12px !important;
+      min-width: 44px;
+    }
+    /* Zeile "neuer Spieleintrag" entfällt, dafür schwebender Knopf unten rechts */
+    body.mobile-compact-header #game-rows tr.button-row { display: none; }
+    body.mobile-compact-header .table-wrapper { padding-bottom: 64px; }
+    body.mobile-compact-header #copyright { display: none; }
+    /* Fuß-Beschriftungen (Spielpunkte, Abreizgeld …) dürfen umbrechen, sonst bestimmen sie die Breite */
+    body.mobile-compact-header #skat-tfoot tr > th:first-child,
+    body.mobile-compact-header #cent-regel { white-space: normal !important; }
+    body.mobile-compact-header #skat-tfoot tr > th:first-child { padding: 3px 6px !important; font-size: 12px !important; line-height: 1.2; }
+    /* Tabelle so schmal wie möglich (dann skaliert sie größer); Namen und Zahlen bleiben einzeilig */
+    /* Breite: so schmal wie möglich zum Messen, danach per JS auf die volle Bildschirmbreite (--handy-tab-breite) */
+    body.mobile-compact-header #skat-table { min-width: 0 !important; width: var(--handy-tab-breite, min-content) !important; }
+    body.mobile-compact-header #skat-table thead th.unten { white-space: nowrap; }
+    /* Namensknöpfe im Kopf begrenzen, damit lange Namen die Liste nicht verkleinern */
+    body.mobile-compact-header .header-mobile [id^="player-btn-container-"] { min-width: 0; flex: 0 1 auto; }
+    /* Platz für den schwebenden Zoom-Knopf (↻) rechts oben freihalten */
+    body.mobile-compact-header .header { padding-right: 50px; box-sizing: border-box; }
+    body.mobile-compact-header .header-mobile [id^="player-btn-container-"] button {
+      max-width: 112px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    body.mobile-compact-header #skat-table thead th.player-name,
+    body.mobile-compact-header #skat-table tbody td,
+    body.mobile-compact-header #skat-table tfoot td { white-space: nowrap; }
+    body.mobile-compact-header #skat-table tbody td:nth-child(3) { white-space: normal; }
+    #fab-neu { display: none; }
+    body.mobile-compact-header #fab-neu.aktiv {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      position: fixed; right: max(env(safe-area-inset-right), 12px); bottom: max(env(safe-area-inset-bottom), 12px);
+      z-index: 50; width: 58px; height: 58px; border-radius: 50%; padding: 0; margin: 0;
+      background: #fff6c8; border: 2px solid #f39c12; color: #222; cursor: pointer;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.3); font-family: Arial, sans-serif;
+    }
+    #fab-neu .fab-plus { font-size: 26px; line-height: 24px; font-weight: bold; }
+    #fab-neu .fab-geber { font-size: 8px; line-height: 10px; max-width: 52px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+    html.rekonstruiert #fab-neu { display: none !important; }
+
     /* Datenzellen: horizontal eng (Breite), vertikal etwas Luft (Lesbarkeit) */
     body.mobile-compact-header #skat-table th,
     body.mobile-compact-header #skat-table td {
@@ -502,7 +549,7 @@
       .header .header-desktop { display: none !important; }
       .header .header-mobile  { display: flex !important; }
       .header { gap: 6px !important; margin-bottom: 4px !important; align-items: center; flex-wrap: nowrap; }
-      #club-logo { height: 30px !important; }
+      #club-logo { height: 26px !important; }
       #header-info { font-size: 12px !important; }
       /* Zweite Zeile komplett ausblenden — Inhalte wurden per JS in den Header verschoben */
       #spieler-buttons-container { display: none !important; }
@@ -512,7 +559,7 @@
       .header-mobile #player-btn-container-3 button,
       .header-mobile #player-btn-container-4 button {
         min-width: 0 !important;
-        padding: 6px 6px !important;
+        padding: 3px 6px !important;
         font-size: 14px !important;
       }
       /* PDF-, Neue-Liste-, Speichern-Buttons: farbig mit weißer, fetter Schrift */
@@ -520,7 +567,7 @@
       .header-mobile #neu-start-container button,
       .header-mobile #csv-export-container button {
         min-width: 0 !important;
-        padding: 8px 6px !important;
+        padding: 4px 6px !important;
         font-size: 14px !important;
         font-weight: bold !important;
         color: #fff !important;
@@ -1425,8 +1472,8 @@ function setTableHeight() {
       const pl = parseFloat(bs.paddingLeft)  || 0;
       const pr = parseFloat(bs.paddingRight) || 0;
       const availW = Math.max(0, screenW - pl - pr);
-      const naturalWidth = tableEl && tableEl.scrollWidth > 500 ? tableEl.scrollWidth : 780;
-      scale = Math.min(1.0, availW / naturalWidth);
+      scale = Math.min(HANDY_MAX_SCALE, availW / _handyNaturBreite(tableEl));
+
     } else if (swidth >= 1200) {
       scale = 1.0;
     } else {
@@ -1444,9 +1491,10 @@ function setTableHeight() {
   // Tabelle nicht in den nicht antippbaren Bereich rutscht.
   const isPhoneLandscape = isLandscape && screenW < 1000;
   if (isPhoneLandscape) {
-    const safeTop    = _safeInset('top', 8);
+    // Oberkante der Tabelle (bereits mit neuem Scale) bis Unterkante des Bildschirms
     const safeBottom = _safeInset('bottom', 2);
-    maxH = screenH - 90 - safeTop - safeBottom;
+    const oben = wrapper.getBoundingClientRect().top;
+    maxH = Math.max(120, screenH - oben - safeBottom - 2);
   }
   else if (isLandscape) { maxH = screenH - 210; }
   else { maxH = screenH - 175; }
@@ -1457,6 +1505,7 @@ function setTableHeight() {
   // Handy-Querformat: Wrapper an Inhalt anpassen, damit kein leerer Bereich
   // unter der Tabelle entsteht wenn weniger Zeilen als maxHeight passen.
   wrapper.style.height = isPhoneLandscape ? 'auto' : (maxH + 'px');
+  if (isPhoneLandscape) _handyTabelleStrecken(); else document.body.style.removeProperty('--handy-tab-breite');
 }
 
 // Safe-Area-Inset via CSS-Trick auslesen (iOS Notch/Home-Indicator).
@@ -1491,6 +1540,37 @@ function resetZoom() {
   window.scrollTo(0, 0);
 }
 
+// Handy-Querformat: Liste auf die Bildschirmbreite skalieren – auch vergrößern (bis 1,5),
+// seit die Handy-Ansicht nur noch eine Spalte "Spiel" statt 8 Einzelspalten hat.
+// Maßgeblich ist das Breitere von Tabelle und Kopfzeile (Namen + Knöpfe), unskaliert gemessen.
+const HANDY_MAX_SCALE = 1.5;
+function _handyNaturBreite(tableEl) {
+  document.body.style.removeProperty('--handy-tab-breite');  // natürliche (schmalste) Breite messen
+  const tab = tableEl && tableEl.scrollWidth > 300 ? tableEl.scrollWidth : 780;
+  const hdr = document.querySelector('.header-mobile');
+  let kopf = 0;
+  if (hdr && hdr.offsetParent) {
+    // Namensknöpfe dürfen bei Platzmangel schrumpfen (Ellipse) – mit höchstens 76 px rechnen
+    kopf = Array.from(hdr.children).reduce((s, c) => s + (c.offsetParent
+      ? Math.min(c.offsetWidth, /^player-btn-container-/.test(c.id) ? 76 : 9999) + 6 : 0), 0);
+    const logo = document.getElementById('club-logo');
+    if (logo) kopf += logo.offsetWidth + 12;
+    const zoom = document.getElementById('zoom-reset-btn');
+    if (zoom && zoom.offsetParent) kopf += zoom.offsetWidth + 14;
+  }
+  return Math.max(tab, kopf);
+}
+// Nach dem Skalieren: Tabelle auf die volle verfügbare Breite ziehen (nur Handy-Ansicht wirksam)
+// (Breite des Tabellen-Containers, unskaliert – erst nach dem Setzen von Scale/HTML-Breite aufrufen)
+function _handyTabelleStrecken() {
+  const wr = document.querySelector('.table-wrapper');
+  if (document.body.classList.contains('mobile-compact-header') && wr && wr.clientWidth > 0) {
+    document.body.style.setProperty('--handy-tab-breite', (wr.clientWidth - 2) + 'px');
+  } else {
+    document.body.style.removeProperty('--handy-tab-breite');
+  }
+}
+
 function autoScalePage() {
   const swidth = screen.width;
   const vv = window.visualViewport;
@@ -1508,8 +1588,7 @@ function autoScalePage() {
       const pl = parseFloat(bs.paddingLeft)  || 0;
       const pr = parseFloat(bs.paddingRight) || 0;
       const availWidth = Math.max(0, width - pl - pr);
-      const naturalWidth = tableEl && tableEl.scrollWidth > 500 ? tableEl.scrollWidth : 780;
-      scale = Math.min(1.0, availWidth / naturalWidth);
+      scale = Math.min(HANDY_MAX_SCALE, availWidth / _handyNaturBreite(tableEl));
     } else if (swidth >= 1200) {
       scale = 1.0;
     } else {
@@ -1635,10 +1714,17 @@ function fillTable() {
       playerCols += `<td class="rechts">${pPunkte[p] === "" || pPunkte[p] == null ? "" : negFmt(pPunkte[p])}</td><td>${pGew[p]}</td><td>${pVerl[p]}</td>`;
     }
 
+    // Kurztext für die Handy-Spalte "Spiel": Buben + Gewinnstufen, z. B. "m2 Hd Sn"
+    const spielKurz = [
+      data.mitSpitzen ? `m${data.mitSpitzen}` : (data.ohneSpitzen ? `o${data.ohneSpitzen}` : ""),
+      data.hand ? "Hd" : "", data.schneider ? "Sn" : "", data.schneiderang ? "SnA" : "",
+      data.schwarz ? "Sw" : "", data.schwarzang ? "SwA" : "", data.offen ? "Of" : ""
+    ].filter(Boolean).join(" ");
+
     row.innerHTML = `
       <td>${data.nr}</td>
       <td>${data.grundwert || ""}</td>
-      <td>${data.mitSpitzen || ""}</td>
+      <td><span class="sp-voll">${data.mitSpitzen || ""}</span><span class="sp-kurz">${spielKurz}</span></td>
       <td>${data.ohneSpitzen || ""}</td>
       <td>${data.hand || ""}</td>
       <td>${data.schneider || ""}</td>
@@ -2068,6 +2154,7 @@ function updatePlayerNamesInTable() {
     const geberName = spielerNamen[spielIndex % spielerAnzahl];
     btn.textContent = "📝 neuer Spieleintrag ... (Geber: " + geberName + ")";
   }
+  _aktualisiereFabNeu();
 }
 
 function createButtonRow(spielIndex) {
@@ -5010,60 +5097,61 @@ function _setHeaderLabels(compact) {
   if (typeof updatePlayerNamesInTable === 'function') updatePlayerNamesInTable();
 }
 
-// Strukturelle Änderung: "mit Spitzen"/"ohne Spitzen" (2 Zellen mit rowspan=2)
-// zu einer "Buben"-Zelle (colspan=2) und darunter "+"/"-" in row2 verwandeln.
+// Strukturelle Änderung für die Handy-Ansicht: "mit Spitzen" wird zur Spalte "Spiel"
+// (Buben + Gewinnstufen als Kurztext), "ohne Spitzen" und die 6 Gewinnstufen-Spalten
+// werden ausgeblendet; die Fußzeilen-Beschriftungen (colspan 12) entsprechend auf 5 gekürzt.
+// Erkennung über th.spiel-header (nicht über eine thead-Klasse, die beim Neuaufbau bliebe).
 function _setHeaderStructure(compact) {
   const thead = document.getElementById('skat-thead');
   if (!thead) return;
-  const isCompactNow = thead.classList.contains('is-compact-structure');
-  if (compact && !isCompactNow) {
-    const row1 = thead.querySelector('tr:first-child');
-    const row2 = thead.querySelector('tr:nth-child(2)');
-    if (!row1 || !row2) return;
-    // Index 2 = "mit Spitzen", Index 3 = "ohne Spitzen" (nach "Nr" und "SW")
-    const mitCell  = row1.children[2];
-    const ohneCell = row1.children[3];
-    if (mitCell && ohneCell) {
-      mitCell.rowSpan = 1;
-      mitCell.colSpan = 2;
-      // "+"/"−" darunter über Zeile 2+3
-      mitCell.classList.remove('vertical-left');
-      mitCell.classList.add('buben-header');
-      mitCell.innerHTML = 'Buben';
-      ohneCell.remove();
-      // In row2 am Anfang "+" und "-" einfügen
-      const plusTh  = document.createElement('th');
-      plusTh.className  = 'buben-sub';
-      plusTh.textContent = '+';
-      const minusTh = document.createElement('th');
-      minusTh.className = 'buben-sub';
-      minusTh.textContent = '−';
-      plusTh.rowSpan = 2;
-      minusTh.rowSpan = 2;
-      row2.insertBefore(minusTh, row2.firstChild);
-      row2.insertBefore(plusTh,  row2.firstChild);
-    }
-    thead.classList.add('is-compact-structure');
-  } else if (!compact && isCompactNow) {
-    // Rückumbau: Buben-Zelle in "mit Spitzen"/"ohne Spitzen" zurückverwandeln
-    const row1 = thead.querySelector('tr:first-child');
-    const row2 = thead.querySelector('tr:nth-child(2)');
-    if (!row1 || !row2) return;
-    const bubenCell = row1.querySelector('th.buben-header');
-    if (bubenCell) {
-      bubenCell.rowSpan = 3;
-      bubenCell.colSpan = 1;
-      bubenCell.classList.add('vertical-left');
-      bubenCell.classList.remove('buben-header');
-      bubenCell.innerHTML = '<span>mit Spitzen</span>';
-      const ohneCell = document.createElement('th');
-      ohneCell.rowSpan = 3;
-      ohneCell.className = 'vertical-left';
-      ohneCell.innerHTML = '<span>ohne Spitzen</span>';
-      bubenCell.parentNode.insertBefore(ohneCell, bubenCell.nextSibling);
-    }
-    row2.querySelectorAll('th.buben-sub').forEach(th => th.remove());
-    thead.classList.remove('is-compact-structure');
+  const row1 = thead.querySelector('tr:first-child');
+  const row2 = thead.querySelector('tr:nth-child(2)');
+  if (!row1 || !row2) return;
+  const istKompakt = !!row1.querySelector('th.spiel-header');
+  // Index 2 = "mit Spitzen", 3 = "ohne Spitzen", 4 = "Gewinnstufen" (nach "Nr" und "SW")
+  const mitCell = row1.children[2], ohneCell = row1.children[3], stufenCell = row1.children[4];
+  const stufenSubs = Array.from(row2.children).slice(0, 6);
+  if (compact && !istKompakt && mitCell) {
+    mitCell.classList.remove('vertical-left');
+    mitCell.classList.add('spiel-header');
+    mitCell.innerHTML = 'Spiel';
+    [ohneCell, stufenCell, ...stufenSubs].forEach(el => { if (el) el.style.display = 'none'; });
+  } else if (!compact && istKompakt) {
+    mitCell.classList.add('vertical-left');
+    mitCell.classList.remove('spiel-header');
+    mitCell.innerHTML = '<span>mit Spitzen</span>';
+    [ohneCell, stufenCell, ...stufenSubs].forEach(el => { if (el) el.style.display = ''; });
+  }
+  thead.classList.toggle('is-compact-structure', compact);
+  // Fuß: Beschriftungszellen über Spalte 1–12 → in der Handy-Ansicht nur 5 Spalten
+  document.querySelectorAll('#skat-tfoot tr > th:first-child').forEach(th => {
+    if (!th.dataset.vollSpan) th.dataset.vollSpan = String(th.colSpan || 1);
+    const voll = parseInt(th.dataset.vollSpan, 10);
+    th.colSpan = (compact && voll === 12) ? 5 : voll;
+  });
+}
+
+// Schwebender Knopf "neuer Spieleintrag" (Handy-Ansicht): löst den Knopf der
+// (ausgeblendeten) Zeile "neuer Spieleintrag" aus und zeigt den Geber.
+function _aktualisiereFabNeu() {
+  let fab = document.getElementById('fab-neu');
+  if (!fab) {
+    fab = document.createElement('button');
+    fab.id = 'fab-neu';
+    fab.type = 'button';
+    fab.title = 'neuer Spieleintrag';
+    fab.innerHTML = '<span class="fab-plus">＋</span><span class="fab-geber"></span>';
+    fab.addEventListener('click', () => {
+      const b = document.querySelector('.neuer-eintrag-btn');
+      if (b) b.click();
+    });
+    document.body.appendChild(fab);
+  }
+  const btn = document.querySelector('.neuer-eintrag-btn');
+  fab.classList.toggle('aktiv', !!btn);
+  if (btn) {
+    const m = btn.textContent.match(/Geber:\s*(.*)\)\s*$/);
+    fab.querySelector('.fab-geber').textContent = m ? m[1].split(',')[0].trim() : '';  // nur Nachname
   }
 }
 
