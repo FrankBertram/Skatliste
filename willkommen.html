@@ -156,6 +156,29 @@
     }
     .handy img { border-radius: 8px; background: #fff; }
     @media (max-width: 600px) { .handy { padding: 6px 14px; border-radius: 20px; } .handy::before { left: 4px; } }
+    /* Mobile Geräte: Handybild antippen → Vollbild im Querformat */
+    .handy-hinweis { display: none; text-align: center; font-size: 14px; color: var(--grau); margin-top: 8px; }
+    @media (pointer: coarse) { .handy { cursor: zoom-in; } .handy-hinweis { display: block; } }
+    .handy-gross { position: fixed; inset: 0; z-index: 1000; background: #111; display: none; touch-action: manipulation; }
+    .handy-gross.offen { display: block; }
+    .handy-gross .buehne {
+      position: absolute; left: 0; top: 0; width: 100vw; height: 100vh; height: 100dvh;
+      display: flex; align-items: center; justify-content: center;
+    }
+    @media (orientation: portrait) {
+      /* Gerät hochkant: Bild um 90° drehen, damit es im Querformat erscheint */
+      .handy-gross .buehne {
+        width: 100vh; width: 100dvh; height: 100vw;
+        transform-origin: top left; transform: translateX(100vw) rotate(90deg);
+      }
+    }
+    .handy-gross img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+    .handy-gross .zurueck {
+      position: absolute; right: 14px; bottom: 14px; padding: 10px 18px; border: 0; border-radius: 10px;
+      background: #757575; color: #fff; font-family: inherit; font-size: 17px; font-weight: 700; line-height: 1;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5); cursor: pointer;
+    }
+    body.handy-gross-offen { overflow: hidden; }
     ul.haken { list-style: none; padding: 0; margin: 0; }
     ul.haken li { padding-left: 30px; position: relative; margin: 8px 0; }
     ul.haken li::before {
@@ -349,6 +372,7 @@
       <div class="zweispaltig">
         <div class="handy"><img src="landing/handy.png" width="1688" height="780" loading="lazy"
              alt="Skatliste auf dem Handy im Querformat mit Vornamen, kompakten Spalten und rundem Knopf für den nächsten Spieleintrag"></div>
+        <div class="handy-hinweis">👆 Bild antippen für die Queransicht</div>
         <div>
           <h3>Auch auf dem Handy</h3>
           <p>Kein Tablet zur Hand? Die Liste passt sich dem Handy im Querformat an – alles bleibt gut lesbar und mit dem Daumen bedienbar.</p>
@@ -454,5 +478,46 @@
   </div>
 </footer>
 
+<div class="handy-gross" id="handy-gross" role="dialog" aria-label="Handy-Ansicht im Querformat">
+  <div class="buehne">
+    <img src="landing/handy.png" alt="Skatliste auf dem Handy im Querformat">
+    <button type="button" class="zurueck">⇐ Zurück</button>
+  </div>
+</div>
+<script>
+// Mobile Geräte: Handybild antippen → Vollbild im Querformat (hochkant gehaltenes Gerät: Bild gedreht)
+(function () {
+  var bild = document.querySelector('.handy'), gross = document.getElementById('handy-gross');
+  if (!bild || !gross) return;
+  var mobil = window.matchMedia('(pointer: coarse)');
+  function oeffnen() {
+    if (!mobil.matches || gross.classList.contains('offen')) return;
+    gross.classList.add('offen'); document.body.classList.add('handy-gross-offen');
+    try { history.pushState({ handyGross: true }, ''); } catch (e) {}
+    // Wo möglich (Android): Vollbild und echtes Querformat
+    var el = document.documentElement, fs = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (fs) {
+      try {
+        var p = fs.call(el);
+        if (p && p.then) p.then(function () {
+          if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {});
+        }).catch(function () {});
+      } catch (e) {}
+    }
+  }
+  function schliessen(ausHistory) {
+    if (!gross.classList.contains('offen')) return;
+    gross.classList.remove('offen'); document.body.classList.remove('handy-gross-offen');
+    try { if (screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); } catch (e) {}
+    var fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) { var ex = document.exitFullscreen || document.webkitExitFullscreen; try { var q = ex.call(document); if (q && q.catch) q.catch(function () {}); } catch (e) {} }
+    if (!ausHistory && history.state && history.state.handyGross) history.back();
+  }
+  bild.addEventListener('click', oeffnen);
+  gross.querySelector('.zurueck').addEventListener('click', function () { schliessen(false); });
+  window.addEventListener('popstate', function () { schliessen(true); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') schliessen(false); });
+})();
+</script>
 </body>
 </html>
