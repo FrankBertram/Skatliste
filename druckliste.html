@@ -53,9 +53,9 @@
   table.liste th { font-size: 8pt; text-align: center; vertical-align: middle; }
   .senk { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; display: inline-block;
           font-size: 8pt; line-height: 1; text-align: left; }
-  th.senkzelle { vertical-align: bottom !important; text-align: left !important; padding: 0.6mm 0 0.8mm 0.4mm !important; }
+  th.senkzelle { vertical-align: bottom !important; text-align: center !important; padding: 0.6mm 0 0.8mm 0 !important; }
   .gw-werte { font-size: 7.5pt; line-height: 1.05; text-align: left; }
-  td.nr { font-size: 8pt; text-align: left; padding-left: 1mm !important; }
+  td.nr { font-size: 8pt; text-align: right; padding-right: 1mm !important; }
   /* Geberfeld: 4er = Geber spielt nicht mit → kräftig grau (nichts eintragen);
      3er = Geber spielt mit → nur leicht grau als Hinweis */
   td.geber { background: #a8a8a8; }
@@ -140,8 +140,8 @@ function kopfZeilen() {
   return `
     <tr style="height:5mm">
       <th rowspan="3" class="senkzelle"><span class="senk">Lfd. Nr. der Spiele</span></th>
-      <th rowspan="3" class="senkzelle" style="padding-left:0.6mm !important;">
-        <div style="display:flex; align-items:flex-end; gap:0.4mm;">
+      <th rowspan="3" class="senkzelle">
+        <div style="display:flex; align-items:flex-end; justify-content:center; gap:0.4mm;">
           <div class="gw-werte">9<br>10<br>11<br>12<br>23<br>24</div><span class="senk">Grundwerte</span>
         </div></th>
       <th rowspan="3" class="senkzelle"><span class="senk">mit Spitzen</span></th>
