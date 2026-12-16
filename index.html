@@ -474,9 +474,10 @@
     /* Lange Namen im Tabellenkopf dürfen (nach dem Komma) zweizeilig werden */
     body.mobile-compact-header #skat-table thead th.player-name { white-space: normal; line-height: 1.1; }
     /* Namensknöpfe im Kopf begrenzen, damit lange Namen die Liste nicht verkleinern */
-    body.mobile-compact-header .header-mobile [id^="player-btn-container-"] { min-width: 0; flex: 0 1 auto; }
-    /* Platz für den schwebenden Zoom-Knopf (↻) rechts oben freihalten */
-    body.mobile-compact-header .header { padding-right: 50px; box-sizing: border-box; }
+    /* Namensknöpfe teilen sich die restliche Breite der Kopfzeile */
+    body.mobile-compact-header .header-mobile [id^="player-btn-container-"] { min-width: 0; flex: 1 1 0; }
+    /* Zoom-Knopf (↻) in der Handy-Ansicht ausgeblendet */
+    body.mobile-compact-header #zoom-reset-btn { display: none !important; }
     /* Alle Knöpfe im Handy-Kopf (Namen, Rotieren, Save, PDF, Live, Neu, Zurück) so hoch wie PDF/Neu */
     body.mobile-compact-header .header-mobile button {
       height: 24px !important; min-height: 0 !important; box-sizing: border-box !important;
@@ -489,15 +490,17 @@
     body.mobile-compact-header .header-mobile #player-btn-container-3 button,
     body.mobile-compact-header .header-mobile #player-btn-container-4 button {
       display: inline-block !important; line-height: 20px !important; text-align: center;
-      padding-top: 0 !important; padding-bottom: 0 !important;
+      padding: 0 4px !important; font-weight: bold;
     }
     body.mobile-compact-header .header-mobile #rotate-players-container button,
     body.mobile-compact-header .header-mobile #zurueck-container button { padding-left: 10px !important; padding-right: 10px !important; }
     body.mobile-compact-header .header-mobile [id^="player-btn-container-"] button {
-      max-width: 112px; width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
     body.mobile-compact-header #skat-table tbody td,
     body.mobile-compact-header #skat-table tfoot td { white-space: nowrap; }
+    /* „Wer zahlt an wen“ (Cent-Skat) muss umbrechen, sonst wird die Tabelle sehr breit */
+    body.mobile-compact-header #skat-table #cent-zahlungen { white-space: normal !important; }
     #fab-neu { display: none; }
     body.mobile-compact-header #fab-neu.aktiv {
       display: flex; flex-direction: column; align-items: center; justify-content: center;
@@ -1541,7 +1544,7 @@ function setTableHeight() {
   // Handy-Querformat: Wrapper an Inhalt anpassen, damit kein leerer Bereich
   // unter der Tabelle entsteht wenn weniger Zeilen als maxHeight passen.
   wrapper.style.height = isPhoneLandscape ? 'auto' : (maxH + 'px');
-  if (isPhoneLandscape) _handyTabelleStrecken(); else document.body.style.removeProperty('--handy-tab-breite');
+  if (isPhoneLandscape) { _handyTabelleStrecken(); _kopfNamenEinpassen(); } else { document.body.style.removeProperty("--handy-tab-breite"); _kopfNamenEinpassen(); }
 }
 
 // Safe-Area-Inset via CSS-Trick auslesen (iOS Notch/Home-Indicator).
@@ -1586,9 +1589,12 @@ function _handyNaturBreite(tableEl) {
   const hdr = document.querySelector('.header-mobile');
   let kopf = 0;
   if (hdr && hdr.offsetParent) {
-    // Namensknöpfe dürfen bei Platzmangel schrumpfen (Ellipse) – mit höchstens 76 px rechnen
-    kopf = Array.from(hdr.children).reduce((s, c) => s + (c.offsetParent
-      ? Math.min(c.offsetWidth, /^player-btn-container-/.test(c.id) ? 76 : 9999) + 6 : 0), 0);
+    // Namensknöpfe zählen mit höchstens 76 px (sie teilen sich danach die Restbreite,
+    // die Schrift wird in _kopfNamenEinpassen angepasst)
+    kopf = Array.from(hdr.children).reduce((s, c) => {
+      if (!c.offsetParent) return s;
+      return s + (/^player-btn-container-/.test(c.id) ? 76 : c.offsetWidth) + 6;
+    }, 0);
     const logo = document.getElementById('club-logo');
     if (logo) kopf += logo.offsetWidth + 12;
     const zoom = document.getElementById('zoom-reset-btn');
@@ -2162,6 +2168,29 @@ function _fitVornamen() {
 // Namensknöpfe im Kopf: am Handy nur Vorname (bei gleichen Vornamen + Kürzel), sonst voller Name.
 // Auch nach dem Zurücksetzen des Knopfs (Auswahlliste/Eingabefeld geschlossen) aufrufen –
 // solange die Liste offen ist, hängt der Knopf nicht im Container.
+// Handy: Schrift der Namensknöpfe verkleinern (15 → 11 px), bis der Name einzeilig passt;
+// reicht auch 11 px nicht, kürzt CSS mit "…"
+function _kopfNamenEinpassen() {
+  const compact = document.body.classList.contains('mobile-compact-header');
+  document.querySelectorAll('.header-mobile [id^="player-btn-container-"] > button').forEach(kb => {
+    if (!compact) { kb.style.removeProperty('font-size'); return; }
+    let fs = 15;
+    kb.style.setProperty('font-size', fs + 'px', 'important');
+    // Textbreite genau messen (scrollWidth ist gerundet und schneidet sonst knapp ab);
+    // beide Werte über getBoundingClientRect, damit die Skalierung herausfällt
+    const zuBreit = () => {
+      const r = document.createRange(); r.selectNodeContents(kb);
+      const st = getComputedStyle(kb);
+      const innen = kb.getBoundingClientRect().width * (kb.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight)) / (kb.offsetWidth || 1);
+      return r.getBoundingClientRect().width > innen - 0.5;
+    };
+    while (fs > 11 && zuBreit()) {
+      fs -= 0.5;
+      kb.style.setProperty('font-size', fs + 'px', 'important');
+    }
+  });
+}
+
 function _aktualisiereKopfKnoepfe() {
   const compact = document.body.classList.contains('mobile-compact-header');
   for (let i = 1; i <= spielerAnzahl; i++) {
@@ -2171,6 +2200,7 @@ function _aktualisiereKopfKnoepfe() {
     kb.textContent = compact ? (_dialogKurzname(i-1) || voll) : voll;
     kb.title = voll;
   }
+  _kopfNamenEinpassen();
 }
 
 function updatePlayerNamesInTable() {
@@ -4947,7 +4977,9 @@ function updateKartenAuswahl() {
 function updateCopyright() {
   const width = screen.width;
   const height = screen.height;
-  document.getElementById('copyright').innerHTML =
+  const el = document.getElementById('copyright');
+  if (!el) return;  // kann beim frühen Resize-Ereignis noch fehlen
+  el.innerHTML =
     `© 2026 by Frank Bertram (V1.41) | ${spielerAnzahl}er Liste | Width: ${width}px | Height: ${height}px | Scale: ${scale}`;
 }
 
