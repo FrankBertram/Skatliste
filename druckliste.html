@@ -220,13 +220,13 @@ function zeichnen() {
 
   if (spiele === 48) {
     // Seite 1: Spiele 1–28 + Übertrag; Seite 2: Übertrag + 29–48 + Abrechnung
-    const h1 = Math.min(8, (L - 6) / 28);
-    const h2 = Math.min(8, (L - fuss - 6) / 20);
+    const h1 = Math.min(8, L / 29);            // 28 Spiele + Übertrag, gleich hoch
+    const h2 = Math.min(8, (L - fuss) / 21);   // Übertrag + 20 Spiele
     const h = Math.min(h1, h2);
     let s1 = '';
     for (let nr = 1; nr <= 28; nr++) s1 += spielZeile(nr, h);
-    s1 += uebertragZeile('Übertrag (Summe Spiele 1–28):', 6);
-    let s2 = uebertragZeile('Übertrag von Seite 1:', 6);
+    s1 += uebertragZeile('Übertrag (Summe Spiele 1–28):', h);
+    let s2 = uebertragZeile('Übertrag von Seite 1:', h);
     for (let nr = 29; nr <= 48; nr++) s2 += spielZeile(nr, h);
     s2 += abrechnung(zeileFuss);
     seitenHtml.push(kopf(1, 2) + tabelle(s1), kopf(2, 2) + tabelle(s2));
