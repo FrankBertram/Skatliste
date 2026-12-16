@@ -74,6 +74,15 @@
   tr.dick > td { border-top: 0.45mm solid #000; }
   .abstand td { border-right: none !important; height: 2mm; }
   .kaestchen { display: inline-block; border: 0.3mm solid #000; padding: 0 1.5mm; margin: 0 1mm; font-size: 8pt; }
+  /* PDF-Erzeugung (iPad/iPhone: window.print() wirkt dort oft nicht) */
+  .pdf-modus .seite { margin: 0 !important; box-shadow: none !important; }
+  .pdf-fenster { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; }
+  .pdf-fenster .kasten { background: #fff; border-radius: 12px; padding: 20px 22px; max-width: 360px; width: calc(100% - 40px);
+                         font-size: 16px; box-shadow: 0 8px 30px rgba(0,0,0,.35); text-align: center; }
+  .pdf-fenster .kasten p { margin: 0 0 14px; }
+  .pdf-fenster button { display: block; width: 100%; margin: 8px 0 0; font-size: 16px; padding: 10px; border: none; border-radius: 8px;
+                        background: #1976d2; color: #fff; cursor: pointer; }
+  .pdf-fenster button.grau { background: #757575; }
   .summenbox { display: inline-block; border: 0.3mm solid #000; width: 18mm; height: 4.5mm; vertical-align: middle; margin-left: 2mm; }
 </style>
 </head>
@@ -84,7 +93,9 @@
   <label>Tisch <select id="w-n"><option value="4">4er-Liste</option><option value="3">3er-Liste</option></select></label>
   <label>Spiele <select id="w-spiele"></select></label>
   <button id="w-drucken">🖨 Drucken</button>
-  <span class="hinweis">Im Druckdialog „A4“, „Hochformat“, Skalierung 100 % (bzw. „Tatsächliche Größe“), Kopf-/Fußzeilen aus und – falls angeboten – „Hintergrundgrafiken“ an.</span>
+  <button id="w-pdf">📄 PDF</button>
+  <span class="hinweis" id="hinweis-ios" style="display:none">iPad/iPhone: „Drucken“ erstellt ein PDF – dann „Teilen / Drucken“ antippen und im Teilen-Menü „Drucken“ wählen (Skalierung „Normal“ bzw. 100 %).</span>
+  <span class="hinweis" id="hinweis-pc">Im Druckdialog „A4“, „Hochformat“, Skalierung 100 % (bzw. „Tatsächliche Größe“), Kopf-/Fußzeilen aus und – falls angeboten – „Hintergrundgrafiken“ an.</span>
 </div>
 
 <div id="seiten"></div>
@@ -255,7 +266,107 @@ function zeichnen() {
 $('w-verein').onchange = e => { verein = e.target.value; zeichnen(); };
 $('w-n').onchange = e => { n = Number(e.target.value); spiele = SPIELE[n][1]; auswahlFuellen(); zeichnen(); };
 $('w-spiele').onchange = e => { spiele = Number(e.target.value); zeichnen(); };
-$('w-drucken').onclick = () => window.print();
+// iPad/iPhone: window.print() bleibt in Safari bzw. der Homescreen-App oft ohne Wirkung → PDF erzeugen
+const IST_IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+if (IST_IOS) { $('hinweis-ios').style.display = ''; $('hinweis-pc').style.display = 'none'; }
+$('w-drucken').onclick = () => IST_IOS ? pdfErzeugen() : window.print();
+$('w-pdf').onclick = () => pdfErzeugen();
+
+function skriptLaden(src) {
+  return new Promise((ok, fehler) => {
+    const el = document.createElement('script');
+    el.src = src; el.onload = ok; el.onerror = () => fehler(new Error('Laden fehlgeschlagen: ' + src));
+    document.head.appendChild(el);
+  });
+}
+async function bibliothekenLaden() {
+  if (!window.html2canvas) await skriptLaden('https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js');
+  if (!window.jspdf) await skriptLaden('https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js');
+}
+// html2canvas kennt keine senkrechte Schrift (writing-mode) → senkrechte Texte vorübergehend als Bild
+function senkrechteAlsBild(faktor) {
+  const ersetzt = [];
+  document.querySelectorAll('#seiten .senk').forEach(sp => {
+    const r = sp.getBoundingClientRect(), cs = getComputedStyle(sp);
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    const cv = document.createElement('canvas');
+    cv.width = Math.ceil(w * faktor); cv.height = Math.ceil(h * faktor);
+    const c = cv.getContext('2d');
+    c.scale(faktor, faktor); c.translate(0, h); c.rotate(-Math.PI / 2);   // Schrift von unten nach oben
+    c.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    c.fillStyle = cs.color; c.textBaseline = 'middle';
+    c.fillText(sp.textContent, 0, w / 2);
+    const img = new Image();
+    img.src = cv.toDataURL('image/png');
+    img.style.cssText = `width:${w}px;height:${h}px;display:inline-block;vertical-align:bottom;`;
+    sp.replaceWith(img);
+    ersetzt.push([img, sp]);
+  });
+  return () => ersetzt.forEach(([img, sp]) => img.replaceWith(sp));
+}
+let pdfLaeuft = false;
+async function pdfErzeugen() {
+  if (pdfLaeuft) return;
+  pdfLaeuft = true;
+  const knopf = IST_IOS ? $('w-drucken') : $('w-pdf'), alt = knopf.textContent;
+  knopf.textContent = '⏳ PDF wird erstellt …'; knopf.disabled = true;
+  let zurueck = null;
+  try {
+    await bibliothekenLaden();
+    const FAKTOR = 3.5;   // ca. 300 dpi
+    document.body.classList.add('pdf-modus');
+    zurueck = senkrechteAlsBild(FAKTOR);
+    await new Promise(r => setTimeout(r, 50));
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: true });
+    const seiten = [...document.querySelectorAll('#seiten .seite')];
+    for (let i = 0; i < seiten.length; i++) {
+      const cv = await html2canvas(seiten[i], { scale: FAKTOR, backgroundColor: '#ffffff', useCORS: true, logging: false });
+      if (i > 0) pdf.addPage();
+      // gleiche Ränder wie @page: links 10 mm, oben 6 mm; Nutzfläche 194 × 286 mm
+      pdf.addImage(cv.toDataURL('image/png'), 'PNG', 10, 6, 194, 286, undefined, 'FAST');
+    }
+    const name = `Papierliste_${verein}_${n}er_${spiele}_Spiele.pdf`;
+    pdfAnbieten(pdf.output('blob'), name);
+  } catch (e) {
+    console.error(e);
+    alert('PDF konnte nicht erstellt werden: ' + (e && e.message ? e.message : e) + '\n\nBesteht eine Internetverbindung?');
+  } finally {
+    if (zurueck) zurueck();
+    document.body.classList.remove('pdf-modus');
+    knopf.textContent = alt; knopf.disabled = false;
+    pdfLaeuft = false;
+  }
+}
+// Auswahl nach dem Erstellen (Teilen braucht ein neues Antippen)
+function pdfAnbieten(blob, name) {
+  const datei = new File([blob], name, { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const teilenMoeglich = !!(navigator.canShare && navigator.canShare({ files: [datei] }));
+  const f = document.createElement('div');
+  f.className = 'pdf-fenster';
+  f.innerHTML = `<div class="kasten"><p>✅ PDF ist fertig.</p>` +
+    (teilenMoeglich ? `<button data-a="teilen">📤 Teilen / Drucken</button>` : '') +
+    `<button data-a="oeffnen">📄 PDF öffnen</button>` +
+    `<button data-a="speichern">💾 PDF speichern</button>` +
+    `<button data-a="zu" class="grau">Schließen</button></div>`;
+  const zu = () => { f.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); };
+  f.onclick = async e => {
+    const a = e.target.dataset && e.target.dataset.a;
+    if (e.target === f || a === 'zu') return zu();
+    if (a === 'teilen') {
+      try { await navigator.share({ files: [datei], title: name }); }
+      catch (err) { if (err && err.name !== 'AbortError') alert('Teilen nicht möglich: ' + err.message); }
+    } else if (a === 'oeffnen') {
+      const w = window.open(url, '_blank');
+      if (!w) location.href = url;
+    } else if (a === 'speichern') {
+      const l = document.createElement('a'); l.href = url; l.download = name;
+      document.body.appendChild(l); l.click(); l.remove();
+    }
+  };
+  document.body.appendChild(f);
+}
 
 auswahlFuellen();
 zeichnen();
