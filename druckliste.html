@@ -67,6 +67,10 @@
   /* Abrechnungszeilen: lange Staffeltexte umbrechen statt abschneiden (passt zweizeilig in die Zeilenhöhe) */
   td.label.umbruch { white-space: normal; line-height: 0.92; padding-right: 1mm !important; }
   td.label.umbruch small { font-size: 6.2pt; }
+  /* Bezeichnung links einzeilig, Bedingung (Klammertext) rechts daneben – bei Bedarf zweizeilig */
+  .zweiteilig { display: flex; align-items: center; gap: 1.5mm; }
+  .zweiteilig > span { white-space: nowrap; flex: none; }
+  .zweiteilig > small { flex: 1; min-width: 0; }
   tr.dick > td { border-top: 0.45mm solid #000; }
   .abstand td { border-right: none !important; height: 2mm; }
   .kaestchen { display: inline-block; border: 0.3mm solid #000; padding: 0 1.5mm; margin: 0 1mm; font-size: 8pt; }
@@ -189,6 +193,8 @@ function abrechnung(h) {
   z += `<tr class="abstand"><td colspan="${L + 3 * n + 1}"></td></tr>`;
   // QR-Code (falls vorhanden) rechts im Beschriftungsbereich über die Zeilen 2–4, wie in der Excel-Vorlage
   const geld = (inhalt, dick, qrZelle) => {
+    const k = inhalt.indexOf('<small>');
+    if (k > 0) inhalt = `<div class="zweiteilig"><span>${inhalt.slice(0, k).trim()}</span>${inhalt.slice(k)}</div>`;
     const breit = (v.qr && qrZelle !== undefined) ? L - 2 : L;
     return `<tr style="height:${h}mm"${dick ? ' class="dick"' : ''}><td class="label umbruch" colspan="${breit}"${breit < L ? ' style="border-right:none"' : ''}>${inhalt}</td>` +
       (qrZelle || '') + `${pz('<td colspan="3"></td>')}<td class="grau"></td></tr>`;
