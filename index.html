@@ -23,6 +23,25 @@
   <link rel="apple-touch-icon" href="Skat.png">
   <link rel="manifest" href="manifest.webmanifest">
   <script>
+    // Homescreen-App: je Modus eigenes Manifest (start_url mit ?club=…), sonst startet die
+    // zum Homescreen hinzugefügte Liste immer als Sinthern-Liste.
+    (function () {
+      var c = ''; try { c = (new URLSearchParams(location.search).get('club') || '').toLowerCase(); } catch (e) {}
+      var m = { privat: 'manifest.privat.webmanifest', demo: 'manifest.demo.webmanifest',
+                boore: 'manifest.devierboore.webmanifest', devierboore: 'manifest.devierboore.webmanifest',
+                garching: 'manifest.garching.webmanifest' }[c];
+      if (!m) return;
+      document.querySelector('link[rel="manifest"]').href = m;
+      if (c === 'privat' || c === 'demo') {
+        document.querySelector('link[rel="apple-touch-icon"]').href = 'skatlisten_logo_512.png';
+        var t = document.createElement('meta'); t.name = 'apple-mobile-web-app-title'; t.content = 'Skatliste';
+        document.head.appendChild(t);
+      }
+      // Private Runde: ohne Serie/Tisch (CSS html.privat-modus .nur-verein)
+      if (c === 'privat') document.documentElement.classList.add('privat-modus');
+    })();
+  </script>
+  <script>
     // PWA-Service-Worker (minimal, ohne Caching)
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
@@ -757,6 +776,7 @@
   #rekonstruiert-info { display: none; }
   html.rekonstruiert #rekonstruiert-info { display: flex; }
   html.rekonstruiert #kopf-auswahl,
+  html.privat-modus .nur-verein { display: none !important; }
   html.rekonstruiert #header-info,
   html.rekonstruiert #player-btn-container-1, html.rekonstruiert #player-btn-container-2,
   html.rekonstruiert #player-btn-container-3, html.rekonstruiert #player-btn-container-4,
@@ -809,14 +829,14 @@
         <label class="radio-label"><input type="radio" name="spieleranzahl" value="3">3</label>
       </div>
 
-      <span>Serie:</span>
-      <div class="radio-group radio-group-compact">
+      <span class="nur-verein">Serie:</span>
+      <div class="radio-group radio-group-compact nur-verein">
         <label class="radio-label"><input type="radio" name="serie" value="1" checked>1.</label>
         <label class="radio-label"><input type="radio" name="serie" value="2">2.</label>
       </div>
 
-      <span>Tisch:</span>
-      <select id="tisch-auswahl" style="font-size:16px; padding:4px 8px; border-radius:4px; border:1px solid #888; height:34px;">
+      <span class="nur-verein">Tisch:</span>
+      <select id="tisch-auswahl" class="nur-verein" style="font-size:16px; padding:4px 8px; border-radius:4px; border:1px solid #888; height:34px;">
         <option value="1" selected>1</option>
         <option value="2">2</option>
         <option value="3">3</option>
@@ -947,7 +967,7 @@
   <form method="dialog" id="start-form" style="display:flex; flex-direction:column; gap:8px;">
     <h3 style="margin:0 0 2px 0; text-align:center; font-size:18px;">Neue Liste</h3>
 
-    <div style="display:flex; align-items:center; gap:10px;">
+    <div id="start-serie-row" class="nur-verein" style="display:flex; align-items:center; gap:10px;">
       <div style="font-weight:bold; font-size:15px; width:62px; flex-shrink:0;">Serie:</div>
       <div id="start-serie-buttons" data-group="serie" style="display:flex; gap:6px; flex:1;">
         <button type="button" data-val="1" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:16px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">1</button>
@@ -955,7 +975,7 @@
       </div>
     </div>
 
-    <div style="display:flex; align-items:center; gap:10px;">
+    <div id="start-tisch-row" class="nur-verein" style="display:flex; align-items:center; gap:10px;">
       <div style="font-weight:bold; font-size:15px; width:62px; flex-shrink:0;">Tisch:</div>
       <div id="start-tisch-buttons" data-group="tisch" style="display:flex; gap:5px; flex:1;">
         <button type="button" data-val="1" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:16px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">1</button>
@@ -981,6 +1001,11 @@
         <button type="button" data-val="3" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:16px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">3</button>
         <button type="button" data-val="4" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:16px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">4</button>
       </div>
+    </div>
+    <!-- Anzahl Spiele (nur private Runde: 18/27/36 bzw. 24/36/48) -->
+    <div id="start-spiele-row" style="display:none; align-items:center; gap:10px;">
+      <div style="font-weight:bold; font-size:15px; width:62px; flex-shrink:0;">Spiele:</div>
+      <div id="start-spiele-buttons" data-group="spiele" style="display:flex; gap:6px; flex:1;"></div>
     </div>
     <div id="start-anzahl-hinweis" style="display:none; font-size:12px; color:#666; font-style:italic; margin-top:-2px;">
       Für andere Spieleranzahl bitte „🗑 Neu" starten.
@@ -1109,6 +1134,8 @@ function centSkatErlaubt() { return istTestOderPrivat(); }
 // Testversion (?club=demo) und private Skatrunde (?club=privat): nur lokal, ohne Verein
 function istTestOderPrivat() { const m = getVereinsMode(); return m === 'demo' || m === 'privat'; }
 function istPrivatModus() { return getVereinsMode() === 'privat'; }
+// Private Runde: wählbare Anzahl Spiele je Tischgröße (mittlerer Wert = Standard)
+function privatSpieleOptionen(anz) { return Number(anz) === 3 ? [18, 27, 36] : [24, 36, 48]; }
 function istCentSkat() { return centSkatErlaubt() && abrechnungsArt !== 'verein'; }
 let abreizgeldTisch = 0;           // Abreizgeld des Tisches ohne Startgeld/Spieleinsatz (für Firestore 'spieltage')
 let spielerFehlt = [0, 0, 0, 0];   // Boore: Anzahl gefehlter Spielabende, je +4 €
@@ -2693,7 +2720,8 @@ async function exportPDF() {
     pdf.text(vereinName, marginX, 10);
 
     pdf.setFontSize(11); pdf.setFont(undefined, 'normal');
-    pdf.text(`Datum: ${datum}    Serie: ${serie}    Tisch: ${tisch}`, marginX, 16);
+    pdf.text(istPrivat ? `Datum: ${datum}    Spiele: ${spielDaten.length}`
+                       : `Datum: ${datum}    Serie: ${serie}    Tisch: ${tisch}`, marginX, 16);
     pdf.text(`Spieler: ${spielerListe}`, marginX, 22);
 
     // Tabellen-Bild einbetten
@@ -2709,7 +2737,8 @@ async function exportPDF() {
 
 
     const isoDatum = (listeRekonstruiert && rekonstruiertDatum) || new Date().toISOString().split('T')[0];
-    pdf.save(`Skatliste_${istDemo ? 'Testversion_' : istPrivat ? 'Privat_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
+    pdf.save(istPrivat ? `Skatliste_Privat_${isoDatum}_${spielerAnzahl}er_${spielDaten.length}_Spiele.pdf`
+      : `Skatliste_${istDemo ? 'Testversion_' : ''}${isoDatum}_S${serie}_T${tisch}.pdf`);
   } catch (e) {
     console.error('PDF-Export fehlgeschlagen:', e);
     alert('⚠️ PDF-Export fehlgeschlagen: ' + (e && e.message ? e.message : e));
@@ -4817,6 +4846,7 @@ function resizeSpielDaten(kartenAnzahl) {
   console.log(`spielDaten: ${spielDaten.length} Zeilen, letzte nr: ${spielDaten[spielDaten.length-1]?.nr}`);
   // Beim Laden des Spielstands ist die Tabelle noch nicht aufgebaut – dann zeichnet der Aufrufer später
   if (document.getElementById('sum-p1')) fillTable();
+  updateHeaderInfo();
 }
 
 function onKartenChange() {
@@ -4894,12 +4924,14 @@ function applyDayConfig() {
     }
     if (name) name.textContent = 'SC Alter Peter München';
   } else if (vereinMode === 'demo') {
-    setzeTab('Skatliste testen – skatlisten.de', 'Skat.png');
-    if (logo) logo.src = 'Skat.png';
+    setzeTab('Skatliste testen – skatlisten.de', 'skatlisten_logo_192.png');
+    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', 'skatlisten_logo_512.png');
+    if (logo) logo.src = 'skatlisten_logo_192.png';
     if (name) name.textContent = 'Skatliste – Testversion';
   } else if (vereinMode === 'privat') {
-    setzeTab('Skatliste – Private Runde', 'Skat.png');
-    if (logo) logo.src = 'Skat.png';
+    setzeTab('Skatliste – Private Runde', 'skatlisten_logo_192.png');
+    document.querySelector('link[rel="apple-touch-icon"]')?.setAttribute('href', 'skatlisten_logo_512.png');
+    if (logo) logo.src = 'skatlisten_logo_192.png';
     if (name) name.textContent = 'Skatliste – Private Runde';
   } else if (vereinMode === 'sinthern') {
     if (logo) logo.src = 'Skat.png';
@@ -4965,6 +4997,16 @@ function updateKartenAuswahl(wunsch) {
       r.addEventListener('change', onKartenChange);
     });
     resizeSpielDaten(festwert);
+    return;
+  }
+
+  if (vereinMode === 'privat') {
+    const opts = privatSpieleOptionen(spielerAnzahl);
+    const gew = opts.includes(Number(wunsch)) ? Number(wunsch) : opts[1];
+    container.innerHTML = opts.map(v =>
+      `<label class="radio-label"><input type="radio" name="karten" value="${v}"${v === gew ? ' checked' : ''}>${v}</label>`).join('');
+    container.querySelectorAll('input[name="karten"]').forEach(r => r.addEventListener('change', onKartenChange));
+    resizeSpielDaten(gew);
     return;
   }
 
@@ -5176,6 +5218,11 @@ document.getElementById('tisch-auswahl').addEventListener('change', updateHeader
 function updateHeaderInfo() {
   const info = document.getElementById('header-info');
   if (!info) return;
+  if (istPrivatModus()) {   // private Runde: ohne Serie/Tisch
+    info.textContent = `${spielDaten.length} Spiele ✎`;
+    info.title = 'Anzahl Spiele / Abrechnung ändern';
+    return;
+  }
   const sr = document.querySelector('input[name="serie"]:checked')?.value || '1';
   const ti = document.getElementById('tisch-auswahl')?.value || '1';
   info.textContent = `S:${sr} / T:${ti} ✎`;
@@ -5405,11 +5452,16 @@ function openStartDialog(mode) {
   const curTi = document.getElementById('tisch-auswahl')?.value || '1';
   _setupStartGroup('start-serie-buttons',   curSr, refreshStartSpielerPreview);
   _setupStartGroup('start-tisch-buttons',   curTi, refreshStartSpielerPreview);
-  _setupStartGroup('start-spieler-buttons', curSp, () => {
+  _setupStartGroup('start-spieler-buttons', curSp, (v) => {
     // Manuelle Änderung: geladene Auslosung als "nicht mehr verbindlich" markieren
     _startDialogAuslosung = null;
     _renderStartSpielerPreview(null);
+    if (istPrivatModus()) _renderStartSpiele(v, null);
   });
+  // Private Runde: Anzahl Spiele statt Serie/Tisch
+  const spieleRow = document.getElementById('start-spiele-row');
+  if (spieleRow) spieleRow.style.display = istPrivatModus() ? 'flex' : 'none';
+  if (istPrivatModus()) _renderStartSpiele(curSp, spielDaten.length);
   // Abrechnung (Cent-Skat) nur wo erlaubt
   const abrRow = document.getElementById('start-abrechnung-row');
   const tarifRow = document.getElementById('start-tarif-row');
@@ -5437,6 +5489,17 @@ function openStartDialog(mode) {
   _renderStartSpielerPreview(null);
   if (_startDialogMode === 'reset') refreshStartSpielerPreview();
   if (!dlg.open) dlg.showModal();
+}
+
+// Private Runde: Knöpfe für die Anzahl Spiele (18/27/36 bzw. 24/36/48); wunsch = bisherige Anzahl
+function _renderStartSpiele(anz, wunsch) {
+  const box = document.getElementById('start-spiele-buttons');
+  if (!box) return;
+  const opts = privatSpieleOptionen(anz);
+  const alt = Number(wunsch ?? box.dataset.selected);
+  const gew = opts.includes(alt) ? alt : opts[1];
+  box.innerHTML = opts.map(v => `<button type="button" data-val="${v}" class="start-opt-btn" style="flex:1; padding:7px 0; font-size:16px; font-weight:bold; border-radius:6px; border:2px solid #ccc; background:#f5f5f5;">${v}</button>`).join('');
+  _setupStartGroup('start-spiele-buttons', gew, null);
 }
 
 // Läuft nach jeder Serie/Tisch-Änderung im Reset-Dialog: aktuelle Auslosung holen,
@@ -5587,7 +5650,7 @@ document.getElementById('start-confirm-btn').addEventListener('click', () => {
     rekonstruiertDatum = '';
     aktualisiereRekonstruiertAnzeige();
     buildTableStructure();
-    updateKartenAuswahl();
+    updateKartenAuswahl(istPrivatModus() ? document.getElementById('start-spiele-buttons').dataset.selected : undefined);
     fillTable();
     generatePlayerNameButtons();
     updateCopyright();
@@ -5614,6 +5677,20 @@ document.getElementById('start-confirm-btn').addEventListener('click', () => {
   if (srRadio) srRadio.checked = true;
   const tiSelect = document.getElementById('tisch-auswahl');
   if (tiSelect) tiSelect.value = ti;
+
+  // Private Runde: Anzahl Spiele ändern – nur wenn keine eingetragenen Spiele wegfallen
+  if (istPrivatModus()) {
+    const neu = parseInt(document.getElementById('start-spiele-buttons').dataset.selected) || spielDaten.length;
+    if (neu !== spielDaten.length) {
+      let letzter = 0;
+      spielDaten.forEach((s, i) => { if (s && s.grundwert) letzter = i + 1; });
+      if (neu < letzter) {
+        alert(`Es sind schon ${letzter} Spiele eingetragen – die Liste kann nicht auf ${neu} Spiele verkürzt werden.`);
+        return;
+      }
+      updateKartenAuswahl(neu);
+    }
+  }
 
   fillTable();   // Abrechnungsart kann sich geändert haben
   saveState();
