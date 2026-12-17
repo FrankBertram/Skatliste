@@ -3636,6 +3636,14 @@ function _privatNamenEingabe(pos, container, btn) {
   const aktuell = spielerNamen[pos - 1] || '';
   input.value = /^Spieler [1-4]$/.test(aktuell) ? '' : aktuell;
   input.style.cssText = 'font-size:15px; padding:5px 8px; width:170px; border-radius:6px; border:2px solid #0f5a3a';
+  // Handy: Feld bleibt in seinem Platz (die Namensknöpfe teilen sich die Breite), der Platz wird
+  // während der Eingabe breiter, damit die anderen Knöpfe das Feld nicht überdecken
+  const handy = document.body.classList.contains('mobile-compact-header');
+  if (handy) {
+    input.style.width = '100%'; input.style.minWidth = '0'; input.style.boxSizing = 'border-box';
+    input.style.height = '24px'; input.style.padding = '0 6px'; input.style.fontSize = '14px';
+    container.style.flex = '2.5 1 0';
+  }
   input.autocomplete = 'off';
   input.enterKeyHint = 'done';
   const dl = document.createElement('datalist');
@@ -3669,6 +3677,7 @@ function _privatNamenEingabe(pos, container, btn) {
     }
     if (input.parentNode) container.removeChild(input);
     if (dl.parentNode) container.removeChild(dl);
+    container.style.flex = '';
     if (!container.contains(btn)) container.appendChild(btn);
     _aktualisiereKopfKnoepfe();
   };
@@ -3681,6 +3690,7 @@ function _privatNamenEingabe(pos, container, btn) {
   container.removeChild(btn);
   container.appendChild(input);
   container.appendChild(dl);
+  if (handy) _kopfNamenEinpassen();   // übrige Namen in die schmaleren Knöpfe einpassen
   input.focus();
   input.select();
 }
