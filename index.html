@@ -20,23 +20,21 @@
   <meta name="theme-color" content="#1976d2">
   <title>Sintherner Skatclub - Skatliste</title>
   <link rel="icon" type="image/png" href="Skat.png">
-  <link rel="apple-touch-icon" href="Skat.png">
-  <link rel="manifest" href="manifest.webmanifest">
   <script>
     // Homescreen-App: je Modus eigenes Manifest (start_url mit ?club=…), sonst startet die
-    // zum Homescreen hinzugefügte Liste immer als Sinthern-Liste.
+    // zum Homescreen hinzugefügte Liste immer als Sinthern-Liste. Manifest und Homescreen-Symbol
+    // werden gleich mit der richtigen Adresse geschrieben (nicht nachträglich umgestellt), weil
+    // Browser das Manifest schon beim ersten <link> laden und ein späteres Umstellen ignorieren.
     (function () {
       var c = ''; try { c = (new URLSearchParams(location.search).get('club') || '').toLowerCase(); } catch (e) {}
       var m = { privat: 'manifest.privat.webmanifest', demo: 'manifest.demo.webmanifest',
                 boore: 'manifest.devierboore.webmanifest', devierboore: 'manifest.devierboore.webmanifest',
-                garching: 'manifest.garching.webmanifest' }[c];
-      if (!m) return;
-      document.querySelector('link[rel="manifest"]').href = m;
-      if (c === 'privat' || c === 'demo') {
-        document.querySelector('link[rel="apple-touch-icon"]').href = 'skatlisten_logo_512.png';
-        var t = document.createElement('meta'); t.name = 'apple-mobile-web-app-title'; t.content = 'Skatliste';
-        document.head.appendChild(t);
-      }
+                garching: 'manifest.garching.webmanifest' }[c] || 'manifest.webmanifest';
+      var neutral = (c === 'privat' || c === 'demo');
+      var icon = neutral ? 'skatlisten_logo_512.png' : 'Skat.png';
+      document.write('<link rel="apple-touch-icon" href="' + icon + '">' +
+                     '<link rel="manifest" href="' + m + '">' +
+                     (neutral ? '<meta name="apple-mobile-web-app-title" content="Skatliste">' : ''));
       // Private Runde: ohne Serie/Tisch (CSS html.privat-modus .nur-verein)
       if (c === 'privat') document.documentElement.classList.add('privat-modus');
     })();
