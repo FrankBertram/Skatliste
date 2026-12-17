@@ -631,6 +631,9 @@
     @media (max-width: 500px) and (orientation: portrait) {
       body > *:not(#portrait-warning) { display: none !important; }
       #portrait-warning { display: flex !important; }
+      /* Skalierung aus dem Querformat sofort aufheben – sonst erscheint der Hinweis kurz
+         mit der alten Vergrößerung/Verschiebung, bis autoScalePage gelaufen ist (Flackern) */
+      html { transform: none !important; width: auto !important; height: auto !important; overflow: hidden !important; }
     }
 
     /* Kompaktes Dialog-Layout für Handy-Querformat */
@@ -1641,7 +1644,13 @@ function _handyTabelleStrecken() {
   }
 }
 
+// Handy hochkant: nur der Hinweis "Bitte Querformat" ist sichtbar (CSS) – dann nichts skalieren
+function _istHandyHochkant() {
+  return window.matchMedia('(max-width: 500px) and (orientation: portrait)').matches;
+}
+
 function autoScalePage() {
+  if (_istHandyHochkant()) return;
   const swidth = screen.width;
   const vv = window.visualViewport;
   const width  = vv ? vv.width  : window.innerWidth;
@@ -1685,12 +1694,20 @@ function autoScalePage() {
   console.log(`Landscape: ${isLandscape}, Width: ${width}x${height}, Scale: ${scale.toFixed(2)}`);
 }
 
+// Beim Drehen kommen resize, orientationchange und visualViewport-resize kurz hintereinander –
+// nur einmal je Bildaufbau skalieren (mehrfaches Umrechnen ließ das Bild flackern),
+// nach orientationchange zusätzlich etwas später (iOS meldet die neuen Maße verzögert)
+let _skalierungGeplant = 0;
+function planeSkalierung() {
+  if (_skalierungGeplant) return;
+  _skalierungGeplant = requestAnimationFrame(() => { _skalierungGeplant = 0; autoScalePage(); });
+}
 window.addEventListener('load', autoScalePage);
-window.addEventListener('resize', autoScalePage);
-window.addEventListener('orientationchange', autoScalePage);
+window.addEventListener('resize', planeSkalierung);
+window.addEventListener('orientationchange', () => { planeSkalierung(); setTimeout(planeSkalierung, 350); });
 // Android Chrome: URL-Leiste ein-/ausklappen aendert die sichtbare Hoehe
 if (window.visualViewport) {
-  window.visualViewport.addEventListener('resize', autoScalePage);
+  window.visualViewport.addEventListener('resize', planeSkalierung);
 }
 
 // Doppel-Tipp-Zoom auf iOS Safari unterbinden (touch-action allein reicht nicht zuverlässig)
@@ -5364,6 +5381,7 @@ function _syncStickyRow2Top() {
 // Spielernamen-, CSV-, PDF- und Neue-Liste-Container zwischen Desktop-Zeile-2
 // und Handy-Header verschieben (bei Handy-Querformat).
 function applyMobileLayout() {
+  if (_istHandyHochkant()) return;   // hochkant: Liste ist ausgeblendet, Kopf nicht umbauen
   const isPhoneL = window.matchMedia('(max-width: 1000px) and (orientation: landscape)').matches;
   const mobileHdr = document.querySelector('.header-mobile');
   const zeile2    = document.getElementById('spieler-buttons-container');
