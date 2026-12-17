@@ -3652,13 +3652,15 @@ function _privatNamenEingabe(pos, container, btn) {
   input.placeholder = `Name Platz ${pos}`;
   const aktuell = spielerNamen[pos - 1] || '';
   input.value = /^Spieler [1-4]$/.test(aktuell) ? '' : aktuell;
-  input.style.cssText = 'font-size:15px; padding:5px 8px; width:170px; border-radius:6px; border:2px solid #0f5a3a';
+  // Schrift mind. 16 px: iPhone/iPad-Safari zoomt sonst beim Antippen in das Feld hinein und
+  // bleibt danach vergrößert (Liste wirkt breiter, rechts fehlt etwas)
+  input.style.cssText = 'font-size:16px; padding:5px 8px; width:170px; border-radius:6px; border:2px solid #0f5a3a';
   // Handy: Feld bleibt in seinem Platz (die Namensknöpfe teilen sich die Breite), der Platz wird
   // während der Eingabe breiter, damit die anderen Knöpfe das Feld nicht überdecken
   const handy = document.body.classList.contains('mobile-compact-header');
   if (handy) {
     input.style.width = '100%'; input.style.minWidth = '0'; input.style.boxSizing = 'border-box';
-    input.style.height = '24px'; input.style.padding = '0 6px'; input.style.fontSize = '14px';
+    input.style.height = '24px'; input.style.padding = '0 6px'; input.style.fontSize = '16px';
     container.style.flex = '2.5 1 0';
   }
   input.autocomplete = 'off';
@@ -3695,6 +3697,8 @@ function _privatNamenEingabe(pos, container, btn) {
     if (input.parentNode) container.removeChild(input);
     if (dl.parentNode) container.removeChild(dl);
     container.style.flex = '';
+    // Falls der Browser doch hineingezoomt hat (Pinch, ältere iOS): Zoom zurücksetzen
+    if (window.visualViewport && window.visualViewport.scale > 1.01 && typeof resetZoom === 'function') resetZoom();
     if (!container.contains(btn)) container.appendChild(btn);
     _aktualisiereKopfKnoepfe();
   };
@@ -4812,7 +4816,15 @@ function showSpielStatus(name, delta, spielNr) {
         ` border:none; background:transparent; font-size:32px; font-weight:bold;` +
         ` color:#555; cursor:pointer; pointer-events:auto; line-height:1;">×</button>` +
         `<div id="status-name" style="font-weight:bold; line-height:1; white-space:nowrap;">${name}</div>` +
-        `<div id="status-delta" style="font-weight:bold; line-height:1; color:${farbe};">${vorzeichen}${delta}</div>`;
+        `<div id="status-delta" style="font-weight:bold; line-height:1; color:${farbe};">${vorzeichen}${delta}</div>` +
+        // Countdown unten rechts: Ring läuft ab, Zahl = verbleibende Sekunden
+        `<div id="status-countdown" style="position:absolute; right:14px; bottom:14px; width:56px; height:56px;">` +
+        `<svg viewBox="0 0 56 56" width="100%" height="100%" style="transform:rotate(-90deg); display:block;">` +
+        `<circle cx="28" cy="28" r="24" fill="none" stroke="#e0e0e0" stroke-width="5"/>` +
+        `<circle id="status-countdown-ring" cx="28" cy="28" r="24" fill="none" stroke="${farbe}" stroke-width="5"` +
+        ` stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="0"/></svg>` +
+        `<div id="status-countdown-zahl" style="position:absolute; inset:0; display:flex; align-items:center;` +
+        ` justify-content:center; font-size:24px; font-weight:bold; color:#555;"></div></div>`;
     el.style.display = 'flex';
 
     // Groessen dynamisch auf Popup-Dimension anpassen (Tablet quer wie hoch, langer Name)
@@ -4839,13 +4851,27 @@ function showSpielStatus(name, delta, spielNr) {
         }
     });
 
+    const DAUER = 3500;   // Anzeigedauer in ms
     clearTimeout(el._hideTimer);
-    el._hideTimer = setTimeout(() => { el.style.display = 'none'; }, 3500);
-    const closeBtn = document.getElementById('spiel-status-close');
-    if (closeBtn) closeBtn.addEventListener('click', () => {
+    clearInterval(el._countdownTimer);
+    const ende = Date.now() + DAUER;
+    const ring = el.querySelector('#status-countdown-ring');
+    const zahl = el.querySelector('#status-countdown-zahl');
+    const tick = () => {
+        const rest = Math.max(0, ende - Date.now());
+        if (zahl) zahl.textContent = String(Math.ceil(rest / 1000));
+        if (ring) ring.setAttribute('stroke-dashoffset', String(150.8 * (1 - rest / DAUER)));
+    };
+    tick();
+    el._countdownTimer = setInterval(tick, 50);
+    const ausblenden = () => {
         clearTimeout(el._hideTimer);
+        clearInterval(el._countdownTimer);
         el.style.display = 'none';
-    });
+    };
+    el._hideTimer = setTimeout(ausblenden, DAUER);
+    const closeBtn = document.getElementById('spiel-status-close');
+    if (closeBtn) closeBtn.addEventListener('click', ausblenden);
 }
 
 function resizeSpielDaten(kartenAnzahl) {
